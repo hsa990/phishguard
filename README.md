@@ -1,6 +1,6 @@
 # PhishGuard: A TinyAgent for Automated Phishing Email Triage
 
-CPIS 490, Hisham Albaiti.
+CPIS 490 final project, Hisham Albaiti.
 
 PhishGuard reads reported emails, runs its own checks, decides a verdict, and then performs the handling actions: it quarantines the message, opens a ticket with an SLA, drafts a warning to the user and can update the blocklist.
 
