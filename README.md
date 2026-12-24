@@ -4,6 +4,18 @@ CPIS 490 final project, Hisham Albaiti.
 
 PhishGuard reads reported emails, runs its own checks, decides a verdict, and then performs the handling actions: it quarantines the message, opens a ticket with an SLA, drafts a warning to the user and can update the blocklist.
 
+## Web app
+
+Try it: **[phishguard490.vercel.app](https://phishguard490.vercel.app)**
+
+The web version investigates one email at a time and shows each check, the evidence it found and the vote on the verdict as they happen. No action runs until a person approves it, and the server enforces that. Actions are simulated.
+
+- **Recorded run** replays a real saved run and needs no passcode. Live runs do.
+- The web version sends email text to Google's Gemini API, so use the sample emails only. The command-line version below keeps email text on your machine.
+- The code is in [`web/`](web/). [`web/README.md`](web/README.md) covers setup, design and limitations.
+
+The rest of this page describes the command-line version.
+
 ## Structure
 
 ```
