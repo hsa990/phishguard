@@ -1,0 +1,19 @@
+From: "billing@paypal.com" <notice@account-review-center.net>
+To: hisham@company.com
+Subject: Your receipt for SAR 1,249.00
+Date: Wed, 23 Dec 2026 14:40:00 +0300
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="b1"
+
+--b1
+Content-Type: text/html; charset=utf-8
+
+<html><body>
+<p>Hello,</p>
+<p>You sent a payment of <b>SAR 1,249.00</b> to Digital Store Online.</p>
+<p>If you did not make this payment, <a href="https://account-review-center.net/dispute">open a dispute</a>
+and confirm your card number so we can cancel it.</p>
+<p>PayPal</p>
+</body></html>
+
+--b1--
