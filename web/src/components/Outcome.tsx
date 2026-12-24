@@ -47,7 +47,7 @@ export function ApprovalCard({ name, args, warnings, busy, recorded, onAnswer }:
       ref={box}
       tabIndex={-1}
       aria-labelledby="approval-title"
-      className="enter border-t-2 border-lime bg-panel px-5 py-4 outline-none sm:px-7"
+      className="rise border-t-2 border-lime bg-panel px-5 py-4 outline-none sm:px-7"
     >
       <p className="kicker text-lime">Proposed action</p>
       <h2 id="approval-title" tabIndex={-1} className="outline-none mt-0.5 text-xl font-bold tracking-tight">

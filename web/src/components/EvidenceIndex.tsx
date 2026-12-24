@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import type { Evidence } from '../lib/evidence'
 import { two } from '../lib/evidence'
 import { sentence } from '../lib/format'
@@ -14,7 +15,7 @@ interface Props {
 }
 
 /** The numbered findings. A number here is the same number in the message. */
-export function EvidenceIndex({ evidence, selected, onSelect, source, also }: Props) {
+export const EvidenceIndex = memo(function EvidenceIndex({ evidence, selected, onSelect, source, also }: Props) {
   const { exhibits, clear } = evidence
   return (
     <section aria-labelledby="evidence-title">
@@ -117,4 +118,4 @@ export function EvidenceIndex({ evidence, selected, onSelect, source, also }: Pr
       )}
     </section>
   )
-}
+})

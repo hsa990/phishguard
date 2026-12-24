@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { memo, type ReactNode } from 'react'
 import { ACTION, sentence, TOOL_LABEL } from '../lib/format'
 import type { EscalationItem, Item, ToolItem, View, VoteItem } from '../lib/timeline'
 import type { Agent, Verdict } from '../lib/types'
@@ -200,7 +200,8 @@ function Escalation({ item, by }: { item: EscalationItem; by: string }) {
   )
 }
 
-function Entry({ item, by }: { item: Item; by: string }) {
+/** The list is rebuilt from the events at every step, but a step that says the same is not drawn again. */
+const Entry = memo(function Entry({ item, by }: { item: Item; by: string }) {
   switch (item.type) {
     case 'tool':
       return <ToolStep item={item} />
@@ -226,7 +227,7 @@ function Entry({ item, by }: { item: Item; by: string }) {
       )
     }
   }
-}
+}, (a, b) => a.by === b.by && JSON.stringify(a.item) === JSON.stringify(b.item))
 
 export function Timeline({ view, live, by }: { view: View; live: boolean; by: string }) {
   return (

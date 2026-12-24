@@ -134,7 +134,7 @@ Then run `npm.cmd run build` again.
 
 ## Three-minute demo
 
-**0:00 The problem.** Start on the home page and press **Open inbox**. "These are reported emails, riskiest first. The order comes from fixed checks, not the model." Point at `009.eml`: "This one has no link and no attachment, so ordinary filters see nothing wrong."
+**0:00 The problem.** Start on the home page, scroll once through the 3D email, then press **Open the inbox**. "These are reported emails, riskiest first. The order comes from fixed checks, not the model." Point at `009.eml`: "This one has no link and no attachment, so ordinary filters see nothing wrong."
 
 **0:25 Evidence.** Open `009.eml` and start. As the marks appear: "Each check marks the words it relied on. The CEO is writing from Gmail, and replies go to another address." Note that the link check finds nothing.
 
@@ -148,4 +148,4 @@ Then run `npm.cmd run build` again.
 
 **2:50 Close.** "Code gathers the facts, the model weighs them, a person decides."
 
-If the network or the quota fails, open **Recorded run**. It is a real run, labelled as a recording.
+If the network or the quota fails, press **Watch a real run** on the home page. It is a real run, labelled as a recording, and needs no passcode. Drag the handle above it, or press Evidence, Vote or Approval, to jump to a step.

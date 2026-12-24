@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
 import { Marked } from '../components/Marked'
+import { type Chapter, Story } from '../components/Story'
 import { GoLink, Logo } from '../components/ui'
 import { buildEvidence, two } from '../lib/evidence'
 import { caseName, SAMPLE } from '../lib/route'
-import { useStore } from '../lib/store'
 import type { Finding, ParsedEmail } from '../lib/types'
 
 const SUBJECT = 'Your password expires today, act now'
@@ -28,12 +28,6 @@ export const EXCERPT_FINDINGS: Finding[] = [
   { code: 'raw_ip', level: 'strong', text: '', spots: [['link', LINK]] },
 ]
 const PLAIN = ['The address uses a zero in place of the letter o.', 'The password-reset link points to an IP address.']
-
-const STEPS = [
-  ['Triage', 'Review reported emails in estimated priority order.'],
-  ['Investigate', 'Trace findings back to the sender, links, or message text.'],
-  ['Approve', 'Review the proposed action and decide whether it goes ahead.'],
-]
 
 function Sample() {
   const [selected, setSelected] = useState(1)
@@ -71,53 +65,103 @@ function Sample() {
   )
 }
 
+const TITLE = 'text-[clamp(2.6rem,5.4vw,5rem)] leading-[0.95]!'
+const TEXT = 'mt-5 max-w-[27rem] text-lg text-ink-2'
+
+const CHAPTERS: Chapter[] = [
+  {
+    key: 'start',
+    content: (
+      <>
+        <h1 className="text-[clamp(3.4rem,8.4vw,7.6rem)] leading-[0.86]! tracking-[-0.07em]!">
+          Trust the <span className="block text-lime">evidence.</span>
+        </h1>
+        <p className="mt-5 max-w-[26rem] text-lg text-ink-2 lg:mt-7">
+          An agent reads a reported email, marks the exact words that gave it away, and waits for you before it acts.
+        </p>
+        <div className="mt-6 flex flex-wrap gap-3 lg:mt-7">
+          <GoLink href="#/recorded">Watch a real run</GoLink>
+          <GoLink look="secondary" href="#/inbox">
+            Open the inbox
+          </GoLink>
+        </div>
+        <p className="mt-3 text-ink-2">No passcode needed for either.</p>
+      </>
+    ),
+  },
+  {
+    key: 'sender',
+    content: (
+      <>
+        <h2 className={`display ${TITLE}`}>That is a zero.</h2>
+        <p className={TEXT}>
+          <span className="font-mono text-ink">micros0ft.com</span> is not Microsoft. The checks catch the swap and point to the
+          words, so you can see it too.
+        </p>
+      </>
+    ),
+  },
+  {
+    key: 'link',
+    content: (
+      <>
+        <h2 className={`display ${TITLE}`}>And the link is a bare number.</h2>
+        <p className={TEXT}>
+          The password page sits at an IP address, not on a company's website. Links are shown as text, so nobody opens one by
+          mistake.
+        </p>
+      </>
+    ),
+  },
+  {
+    key: 'vote',
+    content: (
+      <>
+        <h2 className={`display ${TITLE}`}>One answer is not enough.</h2>
+        <p className={TEXT}>
+          The model judges the same evidence three separate times. Then a fixed rule check counts the signs without reading the
+          email. In the recorded run of case 009, all three said phishing and the rules agreed.
+        </p>
+      </>
+    ),
+  },
+  {
+    key: 'decide',
+    content: (
+      <>
+        <h2 className={`display ${TITLE}`}>Nothing moves until you say so.</h2>
+        <p className={TEXT}>The agent proposes. A person approves or denies, and the server enforces the answer.</p>
+        <div className="mt-7 flex flex-wrap gap-3">
+          <GoLink href="#/recorded">Watch case 009 unfold</GoLink>
+          <GoLink look="secondary" href="#/inbox">
+            Open the inbox
+          </GoLink>
+        </div>
+        <p className="mt-4 max-w-[27rem] text-ink-2">
+          Only starting a live investigation needs a passcode, because it uses a shared model quota.
+        </p>
+      </>
+    ),
+  },
+]
+
 export function Home() {
-  const hasSample = useStore((s) => Object.hasOwn(s.emails, SAMPLE))
   return (
     <>
-      <section className="ruled flex flex-1 items-center">
-        <div className="mx-auto grid w-full max-w-[84rem] items-center gap-x-[clamp(2rem,6vw,6.5rem)] gap-y-9 px-4 py-10 sm:px-8 lg:grid-cols-[1.04fr_1fr] lg:py-16">
-          <div>
-            <h1 className="text-[clamp(3.6rem,8.4vw,7.6rem)] leading-[0.86]! tracking-[-0.07em]!">
-              Trust the <span className="block text-lime">evidence.</span>
-            </h1>
-            <p className="mt-7 max-w-[25rem] text-lg text-ink-2">
-              Prioritize reported emails, inspect what triggered each flag, and review the verdict before approving any action.
-            </p>
-            <GoLink href={hasSample ? `#/email/${SAMPLE}` : '#/inbox'} className="mt-7">
-              {hasSample ? 'Explore the sample case' : 'Open inbox'}
-            </GoLink>
-          </div>
-          <Sample />
+      <Story chapters={CHAPTERS} flat={<Sample />} />
+      <footer className="relative border-t border-line bg-desk-2">
+        <div className="mx-auto flex w-full max-w-[84rem] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-4 text-sm text-ink-2 sm:px-8">
+          <Logo className="h-4 w-[1.07rem]" />
+          <p>A university demo with sample emails. Actions are simulated, and no email is ever sent.</p>
+          <a
+            className="ml-auto text-lime underline underline-offset-4"
+            href="https://github.com/hsa990/phishguard"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Source on GitHub
+          </a>
         </div>
-      </section>
-      <section aria-labelledby="workflow" className="border-t border-[#ddd9c7] bg-[#f1eee2] text-[#23261b]">
-        <div className="mx-auto grid w-full max-w-[84rem] gap-y-3 px-4 py-6 sm:px-8 md:grid-cols-[1.05fr_repeat(3,1fr)]">
-          <h2 id="workflow" className="display pr-6 text-[1.95rem]">
-            From report to decision
-          </h2>
-          {STEPS.map(([title, text], i) => (
-            <div key={title} className="border-l border-[#c4c0ae] py-1 pl-4 md:pr-4">
-              <h3 className="font-bold">
-                <span className="mr-2 font-mono text-sm text-[#4a5c28]">{two(i + 1)}</span>
-                {title}
-              </h3>
-              <p className="mt-0.5 text-[#4d5845]">{text}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-      <footer className="mx-auto flex w-full max-w-[84rem] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-4 text-sm text-ink-2 sm:px-8">
-        <Logo className="h-4 w-[1.07rem]" />
-        <p>A university demo with sample emails. Actions are simulated, and no email is ever sent.</p>
-        <a
-          className="ml-auto text-lime underline underline-offset-4"
-          href="https://github.com/hsa990/phishguard"
-          target="_blank"
-          rel="noreferrer"
-        >
-          Source on GitHub
-        </a>
       </footer>
     </>
   )

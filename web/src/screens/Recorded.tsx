@@ -1,45 +1,48 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ApprovalCard } from '../components/Outcome'
-import { Button, Empty } from '../components/ui'
+import { Button, Empty, GoLink } from '../components/ui'
 import { dateTime, duration } from '../lib/format'
-import { buildView, collectFindings } from '../lib/timeline'
+import { fetchRecording, hasRecording, readyRecording } from '../lib/recording'
+import { buildView, collectFindings, stageStarts } from '../lib/timeline'
 import type { Recording } from '../lib/types'
 import { Stage } from './Investigate'
 
-const files = import.meta.glob('../../recorded/*.json', { import: 'default' }) as Record<string, () => Promise<Recording>>
 const LONGEST_WAIT = 1800
 const SPEEDS = [1, 2, 4]
 
 export function Recorded() {
-  const load = Object.values(files)[0]
-  const [recording, setRecording] = useState<Recording | null>(null)
+  const [recording, setRecording] = useState<Recording | null>(readyRecording)
   const [failed, setFailed] = useState(false)
   const [shown, setShown] = useState(0)
   const [playing, setPlaying] = useState(true)
   const [speed, setSpeed] = useState(1)
 
   useEffect(() => {
-    load?.().then(setRecording, () => setFailed(true))
-  }, [load])
+    if (hasRecording && !recording) fetchRecording().then(setRecording, () => setFailed(true))
+  }, [recording])
 
   const total = recording?.events.length ?? 0
   const next = recording?.events[shown]
+  // While the handle is held, the recording waits.
+  const [held, setHeld] = useState(false)
 
   useEffect(() => {
-    if (!recording || !playing || !next) return
+    if (!recording || !playing || held || !next) return
     const before = recording.events[shown - 1]
     const gap = before ? next.t - before.t : 400
     // Waiting for the model is cut short. A decision is held long enough to read.
     const wait = before?.kind === 'approval' ? 2600 : Math.min(Math.max(gap, 350), LONGEST_WAIT)
     const timer = setTimeout(() => setShown(shown + 1), wait / speed)
     return () => clearTimeout(timer)
-  }, [recording, playing, next, shown, speed])
+  }, [recording, playing, held, next, shown, speed])
 
   const events = useMemo(() => recording?.events.slice(0, shown) ?? [], [recording, shown])
   const view = useMemo(() => buildView(events), [events])
   const findings = useMemo(() => collectFindings(events), [events])
+  const date = useMemo(() => new Date(recording?.recorded_at ?? 0), [recording])
+  const marks = useMemo(() => stageStarts(recording?.events ?? []), [recording])
 
-  if (!load || failed)
+  if (!hasRecording || failed)
     return (
       <div className="mx-auto max-w-3xl px-4 py-10">
         <h1 className="mb-6 text-5xl">Recorded run</h1>
@@ -59,12 +62,47 @@ export function Recorded() {
 
   return (
     <div className="flex flex-col lg:tall:h-[calc(100dvh-3.75rem)]">
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b border-[#6a5540] bg-[#342a1e] px-4 py-2 sm:px-6">
+      <div className="grid shrink-0 items-center gap-x-8 gap-y-2 border-b border-[#6a5540] bg-[#342a1e] px-4 py-2 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,0.8fr)]">
         <p>
           <strong>This is a recording.</strong> Real output from {recording.model} on {dateTime(recording.recorded_at)}. The
           run took {duration(real)}, and long waits are shortened here.
           {recording.approved_by === 'a script' && ' A script approved each action. In a live run, a person does.'}
         </p>
+        <div>
+          <input
+            type="range"
+            min={0}
+            max={total}
+            value={shown}
+            onChange={(e) => setShown(Number(e.target.value))}
+            onPointerDown={() => {
+              setHeld(true)
+              const release = new AbortController()
+              for (const e of ['pointerup', 'pointercancel', 'blur'])
+                addEventListener(e, () => (release.abort(), setHeld(false)), { signal: release.signal })
+            }}
+            aria-label="Place in the recording"
+            aria-valuetext={`Step ${shown} of ${total}`}
+            className="player"
+          />
+          <div className="relative h-5 text-sm text-ink-2">
+            {marks.map((m) => (
+              <button
+                key={m.title}
+                type="button"
+                onClick={() => {
+                  setShown(m.at)
+                  setPlaying(true)
+                }}
+                style={{ left: `${((m.at - 1) / total) * 100}%` }}
+                className={`absolute top-0 leading-5 whitespace-nowrap after:absolute after:-inset-x-1 after:-inset-y-1.5 hover:text-lime ${shown >= m.at ? 'text-ink' : ''}`}
+              >
+                <span className="sr-only">Go to </span>
+                {m.title}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
       <Stage
         email={recording.email}
@@ -76,7 +114,7 @@ export function Recorded() {
         events={events}
         view={view}
         live={playing && !!next && !asking}
-        date={new Date(recording.recorded_at)}
+        date={date}
         heading="Recorded run"
         approver={recording.approved_by}
         status={
@@ -111,7 +149,14 @@ export function Recorded() {
           </div>
         }
         dock={
-          asking && (
+          !next ? (
+            <div className="rise flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-lime bg-desk-2 px-4 py-3 sm:px-5">
+              <p>
+                <strong>That was the whole case.</strong> The rest of the inbox is open to look through, without a passcode.
+              </p>
+              <GoLink href="#/inbox">Open the inbox</GoLink>
+            </div>
+          ) : asking && (
             <ApprovalCard
               key={pending.key}
               name={pending.name}

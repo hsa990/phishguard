@@ -5,10 +5,12 @@ import { EvidenceIndex } from '../components/EvidenceIndex'
 import { ApprovalCard, VerdictPanel } from '../components/Outcome'
 import { Timeline } from '../components/Timeline'
 import { Track } from '../components/Track'
-import { Button, CaseTitle, focusIsFree, Notice, PriorityMark, VerdictMark } from '../components/ui'
+import { Button, CaseTitle, focusIsFree, GoLink, Notice, PriorityMark, VerdictMark } from '../components/ui'
 import { buildEvidence, two } from '../lib/evidence'
 import { ACTION, duration, reasonsInWords, sentence, TOOL_LABEL } from '../lib/format'
 import { useMedia } from '../lib/media'
+import { fly, glide, isGliding, settledIn, still, useSame, useStable } from '../lib/motion'
+import { RECORDED } from '../lib/recording'
 import { caseName, lastQueue } from '../lib/route'
 import { answer, continueRun, refreshPlan, restartRun, startRun, stopRun } from '../lib/run'
 import { useStore } from '../lib/store'
@@ -18,6 +20,7 @@ import type { Band, Finding, ParsedEmail, RunEvent } from '../lib/types'
 /** The one reason in the estimate that comes from memory and not from a check on the message. */
 const FROM_MEMORY = 'domain previously confirmed phishing'
 const NONE: Finding[] = []
+const NO_REASONS: string[] = []
 
 /** Email names come from the address bar, so words such as "constructor" must not find anything. */
 const pick = <T,>(table: Record<string, T>, name: string): T | undefined =>
@@ -45,8 +48,6 @@ function spoken(events: RunEvent[]): string {
       return ''
   }
 }
-
-const smooth = (): ScrollBehavior => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth')
 
 /** The box that really scrolls around an element: a pane on a large screen, the page on a phone. */
 function scrollerOf(el: HTMLElement | null): HTMLElement {
@@ -115,7 +116,10 @@ interface StageProps {
 
 /** The message on one side, its evidence and the agent on the other. Used by live and recorded runs alike. */
 export function Stage(props: StageProps) {
-  const { email, name, findings, source, also = [], estimate, started, events, view, live, date, kicker, heading } = props
+  const { email, name, source, estimate, started, events, view, live, date, kicker, heading } = props
+  // A new step makes new lists. While nothing in them changed, the message and the findings are not drawn again.
+  const findings = useSame(props.findings)
+  const also = useSame(props.also ?? NO_REASONS)
   const { tabNote, status, dock, preselect, approver = 'a person' } = props
   const wide = useMedia('(min-width: 64rem)')
   const [tab, setTab] = useState<Tab>(started || !preselect ? 'evidence' : 'message')
@@ -150,7 +154,7 @@ export function Stage(props: StageProps) {
     const el = scrollerOf(steps.current)
     // Opening a run on a phone starts at the top. Only new steps move the page.
     if (el === document.scrollingElement && !mounted.current) return
-    if (follow.current) el.scrollTop = el.scrollHeight
+    if (follow.current) glide(el, () => el.scrollHeight)
     else setBehind(true)
   }, [events, live, dock, started, wide, tab])
 
@@ -158,6 +162,7 @@ export function Stage(props: StageProps) {
     const look = () => {
       if (!steps.current?.offsetParent) return
       const el = scrollerOf(steps.current)
+      if (isGliding(el)) return
       const height = el === document.scrollingElement ? innerHeight : el.clientHeight
       follow.current = el.scrollHeight - el.scrollTop - height < 60
       if (follow.current) setBehind(false)
@@ -175,21 +180,57 @@ export function Stage(props: StageProps) {
     mounted.current = true
   }, [heading, done])
 
-  const show = (next: Tab) => flushSync(() => setTab(next))
+  /** Opens a tab and gives back its entrance, so its places can be measured before it moves. */
+  function open(next: Tab): () => void {
+    if (next === tab) return () => {}
+    flushSync(() => setTab(next))
+    if (still()) return () => {}
+    // The tab that opens comes in from its own side.
+    return () => void document
+      .getElementById(`panel-${next}`)
+      ?.firstElementChild?.animate([{ transform: `translateX(${next === 'message' ? -32 : 32}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], {
+        duration: 280,
+        easing: 'cubic-bezier(.16,1,.3,1)',
+      })
+  }
+  const show = (next: Tab) => open(next)()
 
-  function fromIndex(n: number) {
+  const number = (n: number) => document.querySelector(`#finding-${n} > span`)
+
+  const fromIndex = useStable((n: number) => {
+    const from = number(n)?.getBoundingClientRect()
     flushSync(() => setPicked(evidence.exhibits[n - 1].key))
-    if (!wide) show('message')
-    const mark = document.querySelector(`[data-ns~="${n}"]`)
-    mark?.scrollIntoView({ block: wide ? 'nearest' : 'center', behavior: wide ? smooth() : 'auto' })
+    const enter = wide ? null : open('message')
+    const mark = document.querySelector<HTMLElement>(`[data-ns~="${n}"]`)
+    const pin = document.getElementById(`pin-${n}`)
+    if (mark) {
+      const box = scrollerOf(mark)
+      const { rect, top } = settledIn(mark, box, wide ? 'nearest' : 'center')
+      const moved = top - box.scrollTop
+      if (wide) glide(box, () => top)
+      else box.scrollTop = top
+      // The marker travels to where its twin will stand once the message has come to rest.
+      const at = pin?.getBoundingClientRect()
+      if (from) void fly(two(n), from, at ? new DOMRect(at.x, at.y - (wide ? moved : 0), at.width, at.height) : rect)
+    }
     // On a phone the finding is on the other tab now, so its pin takes over the focus.
-    if (!wide) document.getElementById(`pin-${n}`)?.focus({ preventScroll: true })
-  }
+    if (!wide) pin?.focus({ preventScroll: true })
+    enter?.()
+  })
 
-  function fromPin(n: number) {
+  const fromPin = useStable((n: number) => {
+    const from = document.getElementById(`pin-${n}`)?.getBoundingClientRect()
     flushSync(() => setPicked(evidence.exhibits[n - 1].key))
-    if (wide) document.getElementById(`finding-${n}`)?.scrollIntoView({ block: 'nearest', behavior: smooth() })
-  }
+    const row = document.getElementById(`finding-${n}`)
+    const twin = number(n)
+    if (!wide || !row || !twin) return
+    const box = scrollerOf(row)
+    const { top } = settledIn(row, box, 'nearest')
+    const at = twin.getBoundingClientRect()
+    const moved = top - box.scrollTop
+    glide(box, () => top)
+    if (from) void fly(two(n), from, new DOMRect(at.x, at.y - moved, at.width, at.height))
+  })
 
   function backToFindings() {
     show('evidence')
@@ -270,7 +311,7 @@ export function Stage(props: StageProps) {
               aria-selected={tab === t}
               aria-controls={`panel-${t}`}
               tabIndex={tab === t ? 0 : -1}
-              onClick={() => setTab(t)}
+              onClick={() => show(t)}
               className={`min-h-11 flex-1 border font-semibold ${tab === t ? 'border-[#718a3f] bg-[#313d20] text-lime' : 'border-transparent text-ink-2'}`}
             >
               {t === 'message' ? 'Message' : tabNote ? `Evidence: ${tabNote}` : 'Evidence'}
@@ -369,7 +410,7 @@ export function Stage(props: StageProps) {
                   follow.current = true
                   setBehind(false)
                   const el = scrollerOf(steps.current)
-                  el.scrollTo({ top: el.scrollHeight, behavior: smooth() })
+                  glide(el, () => el.scrollHeight)
                 }}
               >
                 Show the latest step
@@ -415,6 +456,7 @@ export function Investigate({ name }: { name: string }) {
   const first = run?.evidence ?? pick(plan.findings, name) ?? NONE
   const estimate = run?.estimate ?? row
   const findings = useMemo(() => [...first, ...collectFindings(events ?? [])], [first, events])
+  const date = useMemo(() => new Date(run?.startedAt ?? Date.now()), [run?.startedAt])
 
   if (!mail)
     return (
@@ -465,7 +507,7 @@ export function Investigate({ name }: { name: string }) {
       events={events ?? []}
       view={view}
       live={running && !asking}
-      date={new Date(run?.startedAt ?? Date.now())}
+      date={date}
       tabNote={
         elsewhere ? 'in another tab' : asking ? 'your turn' : run?.status === 'paused' || stuck ? 'paused' : undefined
       }
@@ -505,12 +547,17 @@ export function Investigate({ name }: { name: string }) {
                 <h2 id="agent-title" tabIndex={-1} className="text-xl font-bold tracking-tight outline-none">
                   Ready to investigate
                 </h2>
-                <Button look="primary" onClick={() => void startRun(name, block)}>
-                  Start investigation
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <GoLink look={name === RECORDED ? 'primary' : 'secondary'} href="#/recorded">
+                    {name === RECORDED ? 'Watch its recorded run' : 'Watch a recorded run'}
+                  </GoLink>
+                  <Button look={name === RECORDED ? 'secondary' : 'primary'} onClick={() => void startRun(name, block)}>
+                    Start investigation
+                  </Button>
+                </div>
               </div>
               <p className="mt-1.5 text-[0.95rem] text-ink-2">
-                A live run sends this email's text to Google's Gemini API and usually takes a few minutes. The agent asks you
+                Starting one needs the demo passcode. Watching the recorded run does not. A live run sends this email's text to Google's Gemini API and usually takes a few minutes. The agent asks you
                 before it does anything.
               </p>
               <label className="mt-1 flex min-h-11 items-center gap-3">

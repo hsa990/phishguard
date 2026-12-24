@@ -1,10 +1,12 @@
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Marked } from '../components/Marked'
 import { BAND, Button, Empty, GoLink, Notice, PriorityMark, VerdictMark } from '../components/ui'
 import { buildEvidence, plain, two } from '../lib/evidence'
 import { reasonsInWords } from '../lib/format'
 import { useMedia } from '../lib/media'
+import { still } from '../lib/motion'
+import { RECORDED } from '../lib/recording'
 import { queueHash, readQueue, rememberQueue, replaceRoute, type Show } from '../lib/route'
 import { hasRoomFor, refreshPlan } from '../lib/run'
 import { addEmail, MAX_EMAIL_BYTES, MAX_EMAILS, useStore } from '../lib/store'
@@ -172,10 +174,35 @@ function Preview({ row, email, run, elsewhere }: { row: Row; email: ParsedEmail;
         <p>
           <Status run={run} elsewhere={elsewhere} />
         </p>
-        <GoLink href={`#/email/${row.name}`}>{run ? 'Open case' : 'Open investigation'}</GoLink>
+        <div className="flex flex-wrap gap-2">
+          {row.name === RECORDED && <GoLink href="#/recorded">Watch its recorded run</GoLink>}
+          <GoLink look={row.name === RECORDED ? 'secondary' : 'primary'} href={`#/email/${row.name}`}>
+            {run ? 'Open case' : 'Open investigation'}
+          </GoLink>
+        </div>
       </div>
     </section>
   )
+}
+
+/** Stands the marker behind the selected row. */
+function placeMarker(marker: HTMLElement | null): void {
+  const at = marker?.parentElement?.querySelector<HTMLElement>('[aria-pressed="true"]')
+  if (!marker || !at) return
+  marker.style.transform = `translateY(${at.offsetTop}px)`
+  marker.style.height = `${at.offsetHeight}px`
+}
+
+/** The rows change height when the window is turned or resized, without anything being drawn again. */
+function watchMarker(kept: { current: HTMLLIElement | null }, el: HTMLLIElement | null) {
+  kept.current = el
+  if (!el?.parentElement) return
+  const watch = new ResizeObserver(() => placeMarker(el))
+  watch.observe(el.parentElement)
+  return () => {
+    kept.current = null
+    watch.disconnect()
+  }
 }
 
 export function Inbox({ query }: { query: URLSearchParams }) {
@@ -205,8 +232,19 @@ export function Inbox({ query }: { query: URLSearchParams }) {
   const chosen = rows.find((r) => r.name === at) ?? rows.find((r) => r.name === next?.name) ?? rows[0]
   const email = chosen && (plan.parsed[chosen.name] as ParsedEmail | undefined)
 
+  // One marker slides between the rows, so the eye can follow what is selected.
+  const marker = useRef<HTMLLIElement>(null)
+  useLayoutEffect(() => placeMarker(marker.current))
+
   function select(name: string) {
-    flushSync(() => replaceRoute(queueHash(show, name)))
+    const same = name === chosen?.name
+    const down = rows.findIndex((r) => r.name === name) > rows.findIndex((r) => r.name === chosen?.name)
+    if (!same) flushSync(() => replaceRoute(queueHash(show, name)))
+    if (!same && !still())
+      document.querySelector('[aria-labelledby="preview-subject"]')?.animate(
+        [{ transform: `perspective(1400px) translateY(${down ? 26 : -26}px) rotateX(${down ? -14 : 14}deg)`, opacity: 0.2 }, { transform: 'perspective(1400px)', opacity: 1 }],
+        { duration: 320, easing: 'cubic-bezier(.16,1,.3,1)' },
+      )
     // Below the large layout the report stands above the list, so the reader is taken to it.
     if (wide) return
     const title = document.getElementById('preview-subject')
@@ -239,11 +277,17 @@ export function Inbox({ query }: { query: URLSearchParams }) {
                 {rows.length === 0 ? (
                   <p className="px-4 py-6">No emails in this group.</p>
                 ) : (
-                  <ol>
+                  <ol key={show} className="enter relative isolate">
+                    <li ref={(el) => watchMarker(marker, el)} aria-hidden="true" className="absolute inset-x-0 top-0 -z-1 bg-chosen shadow-[inset_3px_0_var(--color-lime)] transition-transform duration-300 ease-out" />
                     {rows.map((row) => {
                       const mail = plan.parsed[row.name] as ParsedEmail | undefined
                       const on = row.name === chosen?.name
-                      const status = <Status run={runs[row.name]} elsewhere={elsewhere.includes(row.name)} />
+                      const status =
+                        row.name === RECORDED && !runs[row.name] ? (
+                          <span className="font-semibold text-lime">Recorded run</span>
+                        ) : (
+                          <Status run={runs[row.name]} elsewhere={elsewhere.includes(row.name)} />
+                        )
                       return (
                         <li key={row.name} className="border-b border-[#343e32] last:border-0">
                           <button
@@ -251,7 +295,7 @@ export function Inbox({ query }: { query: URLSearchParams }) {
                             aria-pressed={on}
                             onClick={() => select(row.name)}
                             onDoubleClick={() => (location.hash = `#/email/${row.name}`)}
-                            className={`${COLUMNS} w-full py-2.5 text-left -outline-offset-4! ${on ? 'bg-chosen shadow-[inset_3px_0_var(--color-lime)]' : 'hover:bg-[#272f22]'}`}
+                            className={`${COLUMNS} w-full py-2.5 text-left -outline-offset-4! ${on ? 'forced-colors:bg-[Highlight]' : 'hover:bg-[#272f22]'}`}
                           >
                             <span className="col-span-full mb-0.5 text-sm sm:col-auto sm:mb-0 sm:text-[0.95rem]">
                               {row.band ? <PriorityMark band={row.band} /> : <span className="text-ink-2">Not sorted yet</span>}
@@ -261,7 +305,7 @@ export function Inbox({ query }: { query: URLSearchParams }) {
                               <span className="block truncate font-mono text-sm text-ink-2">
                                 {mail ? mail.address || 'No readable sender' : 'Not read yet'}
                               </span>
-                              {(runs[row.name] || elsewhere.includes(row.name)) && (
+                              {(runs[row.name] || elsewhere.includes(row.name) || row.name === RECORDED) && (
                                 <span className="mt-0.5 block text-sm sm:hidden">{status}</span>
                               )}
                             </span>
@@ -290,17 +334,21 @@ export function Inbox({ query }: { query: URLSearchParams }) {
             <h1 className="mt-1 text-[clamp(3rem,7vw,5.5rem)] leading-[0.92]!">
               {known && !waiting.length ? 'The inbox is clear' : 'Reported emails'}
             </h1>
-            <p className="mt-3 text-ink-2">Fixed checks estimate review priority. A verdict comes after investigation.</p>
+            <p className="mt-3 max-w-[38rem] text-ink-2">
+              Every email and its evidence is open to look through. Only starting a live investigation needs a passcode, and the
+              recorded run shows a whole one without it.
+            </p>
           </div>
           <div className="flex flex-wrap gap-2 sm:gap-3">
             <Button aria-expanded={adding} onClick={() => setAdding(!adding)}>
               Add an email
             </Button>
             {known && next && (
-              <GoLink href={`#/email/${next.name}`}>
-                {runs[next.name] ? 'Open the first one' : 'Investigate the riskiest'}
+              <GoLink look="secondary" href={`#/email/${next.name}`}>
+                {runs[next.name] ? 'Open the first one' : 'Open the riskiest'}
               </GoLink>
             )}
+            <GoLink href="#/recorded">Watch the recorded run</GoLink>
           </div>
         </div>
 

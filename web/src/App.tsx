@@ -1,6 +1,7 @@
 import { Component, type ReactNode, useEffect, useRef, useState } from 'react'
 import { Button, GoLink, Logo, Notice } from './components/ui'
 import { ApiError, onPasscodeNeeded, tryPasscode } from './lib/api'
+import { fetchRecording, hasRecording } from './lib/recording'
 import { useRoute } from './lib/route'
 import { refreshPlan, stopAll } from './lib/run'
 import { resetDemo, useStore } from './lib/store'
@@ -12,9 +13,9 @@ import { Recorded } from './screens/Recorded'
 import { Results } from './screens/Results'
 
 const NAV = [
+  ['#/recorded', 'Recorded run'],
   ['#/inbox', 'Inbox'],
   ['#/results', 'Results'],
-  ['#/recorded', 'Recorded run'],
   ['#/how', 'How it works'],
 ]
 const TITLES: Record<string, string> = { results: 'Results', recorded: 'Recorded run', how: 'How it works', email: 'Case' }
@@ -179,6 +180,12 @@ export function App() {
   const first = useRef(true)
 
   useEffect(() => void refreshPlan(), [])
+  // Fetched while nobody is waiting for it. If it fails here, the screen itself asks again.
+  useEffect(() => {
+    if (!hasRecording) return
+    const timer = setTimeout(() => void fetchRecording().catch(() => {}), 400)
+    return () => clearTimeout(timer)
+  }, [])
   useEffect(() => {
     document.title = screen ? `${TITLES[screen] ?? 'Inbox'} - PhishGuard` : 'PhishGuard'
     if (first.current) first.current = false
@@ -229,8 +236,8 @@ export function App() {
           </nav>
           <div className="ml-auto">
             {home ? (
-              <GoLink look="secondary" href="#/inbox" className="gap-2.5! px-3!">
-                Open inbox
+              <GoLink look="secondary" href="#/recorded" className="gap-2.5! px-3!">
+                Watch a real run
               </GoLink>
             ) : (
               <ResetDialog />

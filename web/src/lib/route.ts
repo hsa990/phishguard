@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
+import { still } from './motion'
+import { fetchRecording, hasRecording, readyRecording } from './recording'
 
 export interface Route {
   screen: string
@@ -26,6 +28,15 @@ export function readRoute(hash: string): Route {
 }
 
 const REPLACED = 'phishguard:replaced'
+/** Sent just before the screen changes, while the old one still stands. */
+export const LEAVING = 'phishguard:leaving'
+
+/** How deep a screen lies. Going deeper moves towards the reader, and going back moves away. */
+const DEPTH = ['', 'recorded', 'inbox', 'email', 'results', 'how']
+export function direction(from: string, to: string): 'forward' | 'back' {
+  const [a, b] = [from, to].map((h) => DEPTH.indexOf(readRoute(h).screen))
+  return b < a ? 'back' : 'forward'
+}
 
 /** Notes what is being looked at in the address, without adding a step to the browser's history. */
 export function replaceRoute(hash: string): void {
@@ -34,19 +45,72 @@ export function replaceRoute(hash: string): void {
   dispatchEvent(new Event(REPLACED))
 }
 
+/**
+ * While a change is moving, the browser gives every press to the page as a whole, so the press would be lost.
+ * It ends the change at once instead, and a link under it is followed. Only links: a press meant for the last
+ * screen must never answer a question on this one.
+ */
+function pressThrough(moving: ViewTransition): void {
+  const ended = new AbortController()
+  const { signal } = ended
+  let pressed = false
+  const down = () => {
+    pressed = true
+    moving.skipTransition()
+  }
+  const click = (e: MouseEvent) => {
+    ended.abort()
+    if (e.target !== document.documentElement || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
+    document.elementFromPoint(e.clientX, e.clientY)?.closest('a')?.click()
+  }
+  addEventListener('pointerdown', down, { capture: true, once: true, signal })
+  addEventListener('click', click, { capture: true, signal })
+  const done = () => {
+    // The click belonging to a press comes a little after it, when the finger or button is let go.
+    if (!pressed) ended.abort()
+    else setTimeout(() => ended.abort(), 700)
+  }
+  moving.finished.then(done, done)
+}
+
 export function useRoute(): Route {
   const [hash, setHash] = useState(location.hash)
+  const shown = useRef(location.hash)
   useEffect(() => {
+    let gone = false
     const change = () => {
-      const go = () => setHash(location.hash)
-      const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-      if (document.startViewTransition && !still) document.startViewTransition(() => flushSync(go))
-      else go()
+      // The recorded run's email should be there to move to. It is nearly always here already, and never waited for long.
+      if (hasRecording && !readyRecording() && readRoute(location.hash).screen === 'recorded')
+        void Promise.race([fetchRecording().catch(() => {}), new Promise((r) => setTimeout(r, 600))]).then(move)
+      else move()
     }
-    const replaced = () => setHash(location.hash)
+    const move = () => {
+      if (gone || shown.current === location.hash) return
+      const go = () => setHash(location.hash)
+      const types = [direction(shown.current, location.hash)]
+      shown.current = location.hash
+      if (!document.startViewTransition || still()) return go()
+      dispatchEvent(new Event(LEAVING))
+      const update = () => flushSync(go)
+      let moving: ViewTransition
+      try {
+        moving = document.startViewTransition({ update, types })
+      } catch {
+        // Browsers that know transitions but not their types take only the function.
+        moving = document.startViewTransition(update)
+      }
+      // A second click before the first change is over skips the rest of it. That is no error.
+      moving.ready.catch(() => {})
+      pressThrough(moving)
+    }
+    const replaced = () => {
+      shown.current = location.hash
+      setHash(location.hash)
+    }
     addEventListener('hashchange', change)
     addEventListener(REPLACED, replaced)
     return () => {
+      gone = true
       removeEventListener('hashchange', change)
       removeEventListener(REPLACED, replaced)
     }

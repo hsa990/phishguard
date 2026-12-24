@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { memo, type ReactNode } from 'react'
 import { bodyCut, type Evidence, htmlCut, plain, size } from '../lib/evidence'
 import type { Decision, ParsedEmail, Verdict } from '../lib/types'
 import { Marked } from './Marked'
@@ -35,7 +35,7 @@ interface Props {
 const Cut = ({ children }: { children: ReactNode }) => <p className="mt-2 text-sm text-ink-2">{children}</p>
 
 /** The email as evidence. Every value is plain text: no HTML, images, links or attachments are used. */
-export function EmailPaper({ email, evidence, selected, onPin, decision, date, live }: Props) {
+export const EmailPaper = memo(function EmailPaper({ email, evidence, selected, onPin, decision, date, live }: Props) {
   const mark = { evidence, selected, onPin }
   const levels = new Set(evidence.exhibits.filter((e) => e.anchored).map((e) => e.level))
 
@@ -173,4 +173,4 @@ export function EmailPaper({ email, evidence, selected, onPin, decision, date, l
       {live && <div className="beam" aria-hidden="true" />}
     </article>
   )
-}
+})

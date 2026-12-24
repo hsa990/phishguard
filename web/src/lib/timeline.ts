@@ -272,3 +272,19 @@ export function stages(view: View): Stage[] {
     return { ...s, state: finished ? 'stopped' : i === current ? 'now' : 'done' }
   })
 }
+
+const starts = new WeakMap<RunEvent[], { at: number; title: string }[]>()
+
+/** After how many events each stage begins, for the marks on the player. Worked out once for a recording. */
+export function stageStarts(events: RunEvent[]): { at: number; title: string }[] {
+  let list = starts.get(events)
+  if (!list) {
+    list = []
+    for (let i = 1; i <= events.length; i++) {
+      const now = stages(buildView(events.slice(0, i))).find((s) => s.state === 'now')
+      if (now && !list.some((s) => s.title === now.title)) list.push({ at: i, title: now.title })
+    }
+    starts.set(events, list)
+  }
+  return list
+}
