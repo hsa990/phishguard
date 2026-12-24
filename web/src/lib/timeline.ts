@@ -252,3 +252,66 @@ export function markText(
   if (at < text.length) pieces.push({ text: text.slice(at) })
   return pieces
 }
+
+export interface Stage {
+  title: string
+  /** 'stopped' is a stage the run ended in before it was complete. */
+  state: 'todo' | 'now' | 'done' | 'skipped' | 'stopped'
+  note: string
+}
+
+/** Where the investigation stands. Each stage is read from the run's own events, so nothing here is a guess. */
+export function stages(view: View): Stage[] {
+  const { items, finished } = view
+  const all = items.flatMap((i) => (i.type === 'escalation' ? [] : [i]))
+  const checks = all.filter((i): i is ToolItem => i.type === 'tool' && !i.refused && !i.skill && i.result !== null)
+  const vote = all.findLast((i): i is VoteItem => i.type === 'vote')
+  const senior = items.findLast((i): i is EscalationItem => i.type === 'escalation')
+  const actions = items.filter((i) => i.type === 'action')
+  const found = new Set(checks.flatMap((c) => c.findings.filter((f) => f.level === 'strong').map((f) => f.code + f.text)))
+  const top = vote?.tally?.verdict ? (vote.tally.votes[vote.tally.verdict] ?? 0) : 0
+  const { verifier = null, reflection = null } = vote ?? {}
+
+  const list: Stage[] = [
+    {
+      title: 'Evidence',
+      state: vote ? 'done' : items.length || view.thinking ? 'now' : 'todo',
+      note: found.size ? `${found.size} strong` : checks.length ? `${checks.length} read` : '',
+    },
+    {
+      title: 'Vote',
+      state: vote?.tally ? 'done' : vote ? 'now' : 'todo',
+      note: vote?.tally ? (top ? `${top} of ${vote.total}` : 'No result') : vote ? `${vote.samples.length} of ${vote.total} in` : '',
+    },
+    {
+      title: 'Rule check',
+      state: verifier ? 'done' : 'todo',
+      note: verifier ? (verifier.agrees ? 'Agrees' : 'Objects') : '',
+    },
+    {
+      title: 'Second look',
+      state: reflection ? 'done' : verifier && !verifier.agrees && view.thinking ? 'now' : verifier?.agrees ? 'skipped' : 'todo',
+      note: reflection ? (reflection.after && reflection.after !== reflection.before ? 'Changed' : 'Kept') : '',
+    },
+    {
+      title: 'Senior',
+      state: senior?.done ? 'done' : senior ? 'now' : 'todo',
+      note: senior?.done ? (senior.done.verdict ?? 'No verdict') : '',
+    },
+    {
+      title: 'Approval',
+      state: actions.length ? (finished && !finished.unfinished.length ? 'done' : 'now') : 'todo',
+      note: actions.some((a) => a.approved === null) ? 'Your turn' : actions.length ? `${actions.length} answered` : '',
+    },
+  ]
+  // A stage the run went past was not needed. After a run that ended early, the later ones were only not reached.
+  const reached = list.findLastIndex((s) => s.state !== 'todo')
+  const last = finished?.outcome === 'decided' ? list.length : reached
+  const current = list.findLastIndex((s) => s.state === 'now')
+  return list.map((s, i) => {
+    if (s.state === 'skipped') return { ...s, note: 'Not needed' }
+    if (s.state === 'todo') return i < last ? { ...s, state: 'skipped', note: 'Not needed' } : { ...s, note: finished ? 'Not reached' : '' }
+    if (s.state !== 'now') return s
+    return { ...s, state: finished ? 'stopped' : i === current ? 'now' : 'done' }
+  })
+}

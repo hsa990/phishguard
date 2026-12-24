@@ -10,11 +10,18 @@ function download(name: string, text: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
+/** How much of the response time has passed, in percent. */
+function used(opened: string, due: string, now: number): number {
+  const from = Date.parse(opened)
+  const share = (now - from) / (Date.parse(due) - from)
+  return Number.isFinite(share) ? Math.round(Math.min(Math.max(share, 0), 1) * 100) : 0
+}
+
 function Section({ id, title, aside, children }: { id: string; title: string; aside?: ReactNode; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className="mt-11 min-w-0">
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-        <h2 id={id} className="text-2xl font-bold">
+        <h2 id={id} className="display text-2xl font-bold">
           {title}
         </h2>
         {aside}
@@ -58,7 +65,7 @@ export function Results() {
   const byDue = [...tickets].sort((a, b) => a.sla_due.localeCompare(b.sla_due))
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
+    <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
       <h1 className="text-3xl font-bold sm:text-4xl">Results</h1>
       <p className="mt-2 max-w-[65ch] text-ink-2">
         Everything here was approved by you and is kept in this browser only. No email was sent, moved or blocked in the real
@@ -110,6 +117,10 @@ export function Results() {
                       <td className="px-4 py-3 whitespace-nowrap">
                         {dateTime(t.sla_due)}
                         <span className={`block ${left.late ? 'font-semibold text-phishing' : 'text-ink-2'}`}>{left.text}</span>
+                        <svg viewBox="0 0 100 4" preserveAspectRatio="none" className="mt-1.5 h-1 w-32" aria-hidden="true">
+                          <path d="M0 2h100" stroke="var(--color-night-3)" strokeWidth="4" />
+                          <path d={`M0 2h${used(t.opened_at, t.sla_due, now)}`} stroke={left.late ? 'var(--color-phishing)' : 'var(--color-signal)'} strokeWidth="4" />
+                        </svg>
                       </td>
                     </tr>
                   )

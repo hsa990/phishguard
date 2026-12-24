@@ -154,6 +154,17 @@ class Retries(unittest.TestCase):
 class RealConnections(unittest.TestCase):
     """Replies that break off or stall, from a real local server."""
 
+    @staticmethod
+    def take_request(connection):
+        # All of it, as a real server does. Closing with some unread resets the connection and loses the reply.
+        request = b""
+        while b"\r\n\r\n" not in request:
+            request += connection.recv(65_536) or b"\r\n\r\n"
+        head, _, body = request.partition(b"\r\n\r\n")
+        length = int(head.lower().partition(b"content-length:")[2].split(b"\r\n")[0] or 0)
+        while len(body) < length:
+            body += connection.recv(65_536) or b" " * length
+
     def serve(self, *replies):
         listener = socket.create_server(("127.0.0.1", 0))
         self.addCleanup(listener.close)
@@ -167,7 +178,7 @@ class RealConnections(unittest.TestCase):
                     return
                 self.served += 1
                 with connection:
-                    connection.recv(65_536)
+                    self.take_request(connection)
                     try:
                         for piece in pieces:
                             if isinstance(piece, float):

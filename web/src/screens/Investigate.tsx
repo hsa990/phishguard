@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { EmailPaper } from '../components/EmailPaper'
 import { ApprovalCard, VerdictPanel } from '../components/Outcome'
 import { Timeline } from '../components/Timeline'
+import { Track } from '../components/Track'
 import { Button, focusIsFree, Notice } from '../components/ui'
 import { ACTION, duration, TOOL_LABEL } from '../lib/format'
 import { answer, continueRun, refreshPlan, restartRun, startRun, stopRun } from '../lib/run'
@@ -100,7 +101,7 @@ export function Stage({ email, name, events, view, live, date, heading, tabNote,
           tabIndex={0}
           role="region"
           aria-label="Email"
-          className={`min-h-0 overflow-y-auto bg-desk-2 p-3 sm:p-6 lg:block ${tab === 'email' ? '' : 'hidden'}`}
+          className={`min-h-0 overflow-y-auto bg-desk-2 p-3 sm:p-8 lg:block ${tab === 'email' ? '' : 'hidden'}`}
         >
           <EmailPaper
             email={email}
@@ -108,21 +109,23 @@ export function Stage({ email, name, events, view, live, date, heading, tabNote,
             decision={decision}
             date={date}
             waiting={events.length ? 'Verdict to come' : 'No verdict yet'}
+            live={live}
           />
         </div>
         <section
           aria-label="Agent"
-          className={`night min-h-0 flex-col bg-night text-chalk tall:h-[calc(100dvh-6.9rem)] lg:flex lg:tall:h-auto ${tab === 'agent' ? 'flex' : 'hidden'}`}
+          className={`night min-h-0 flex-col border-line bg-night text-chalk lg:border-l tall:h-[calc(100dvh-8.7rem)] lg:flex lg:tall:h-auto ${tab === 'agent' ? 'flex' : 'hidden'}`}
         >
           <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-night-3 px-5 py-3 sm:px-7">
             <div>
-              <h2 id="agent-title" tabIndex={-1} className="text-lg font-bold outline-none">
+              <h2 id="agent-title" tabIndex={-1} className="display text-lg font-bold outline-none">
                 {heading}
               </h2>
               <p className="text-sm text-chalk-2">{name}</p>
             </div>
             {status}
           </header>
+          {events.length > 0 && <Track view={view} live={live} />}
           <div className="relative min-h-0 flex-1">
             <div
               ref={scroller}
@@ -228,7 +231,7 @@ export function Investigate({ name }: { name: string }) {
       live={running && !asking}
       date={new Date(run?.startedAt ?? Date.now())}
       tabNote={
-        elsewhere ? 'in another tab' : asking ? 'your decision is needed' : run?.status === 'paused' || stuck ? 'paused' : undefined
+        elsewhere ? 'in another tab' : asking ? 'your turn' : run?.status === 'paused' || stuck ? 'paused' : undefined
       }
       heading={
         !run
@@ -246,12 +249,12 @@ export function Investigate({ name }: { name: string }) {
           <div className="flex items-center gap-4">
             <Clock elapsed={run.elapsed} running={running} />
             {running && !asking && !elsewhere && (
-              <Button look="night" onClick={() => stopRun(name)}>
+              <Button look="secondary" onClick={() => stopRun(name)}>
                 Pause
               </Button>
             )}
             {run.status === 'finished' && !elsewhere && (
-              <Button look="night" onClick={() => void restartRun(name)}>
+              <Button look="secondary" onClick={() => void restartRun(name)}>
                 Investigate again
               </Button>
             )}
@@ -261,7 +264,7 @@ export function Investigate({ name }: { name: string }) {
       intro={
         !run && (
           <div className="max-w-[56ch]">
-            <p className="text-2xl leading-snug font-semibold">
+            <p className="display text-2xl leading-snug font-semibold">
               The agent checks this email, decides what it is, and asks you before it does anything.
             </p>
             <p className="mt-3 text-chalk-2">
@@ -277,7 +280,7 @@ export function Investigate({ name }: { name: string }) {
               />
               Also ask me to block the sender if it is phishing
             </label>
-            <Button look="night-primary" className="mt-3 text-lg" onClick={() => void startRun(name, block)}>
+            <Button look="primary" className="mt-3 text-lg" onClick={() => void startRun(name, block)}>
               Start investigation
             </Button>
           </div>
@@ -286,12 +289,12 @@ export function Investigate({ name }: { name: string }) {
       footer={
         <>
           {elsewhere && (
-            <p className="border-t-4 border-signal bg-night-2 px-5 py-4 font-semibold sm:px-7">
+            <p className="border-t-2 border-signal bg-night-2 px-5 py-4 font-semibold sm:px-7">
               This email is being investigated in another tab. The steps also appear here.
             </p>
           )}
           {run?.error && !running && !elsewhere && (
-            <div role="alert" className="border-t-4 border-night-suspicious bg-night-2 px-5 py-4 sm:px-7">
+            <div role="alert" className="border-t-2 border-suspicious bg-night-2 px-5 py-4 sm:px-7">
               <p className="font-semibold">{run.error.message}</p>
               {asking ? (
                 <p className="text-chalk-2">Your answer was not used. You can give it again.</p>
@@ -302,16 +305,16 @@ export function Investigate({ name }: { name: string }) {
                   </p>
                   <div className="mt-3 flex flex-wrap gap-3">
                     {canContinue && (
-                      <Button look="night-primary" onClick={() => void continueRun(name)}>
+                      <Button look="primary" onClick={() => void continueRun(name)}>
                         Continue from the last step
                       </Button>
                     )}
                     {(!canContinue || !run.error.retryable) && (
-                      <Button look={canContinue ? 'night' : 'night-primary'} onClick={() => void restartRun(name)}>
+                      <Button look={canContinue ? 'secondary' : 'primary'} onClick={() => void restartRun(name)}>
                         {run.error.retryable ? 'Try again' : 'Start again'}
                       </Button>
                     )}
-                    <Button look="night" onClick={() => (location.hash = '#/recorded')}>
+                    <Button look="secondary" onClick={() => (location.hash = '#/recorded')}>
                       Watch the recorded run
                     </Button>
                   </div>
@@ -320,10 +323,10 @@ export function Investigate({ name }: { name: string }) {
             </div>
           )}
           {run && (run.status === 'paused' || stuck) && !run.error && !elsewhere && (
-            <div className="border-t-4 border-signal bg-night-2 px-5 py-4 sm:px-7">
+            <div className="border-t-2 border-signal bg-night-2 px-5 py-4 sm:px-7">
               <p className="font-semibold">{canContinue ? 'Paused. The steps so far are kept.' : 'Paused before a step was saved.'}</p>
               <Button
-                look="night-primary"
+                look="primary"
                 className="mt-3"
                 onClick={() => void (canContinue ? continueRun(name) : restartRun(name))}
               >

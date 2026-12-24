@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { defang, ticketsToCsv, timeLeft } from './format'
 import { applyEffect, readSaved, type Saved } from './store'
-import { addEvent, buildView, markText } from './timeline'
+import recording from '../../recorded/009.json'
+import { addEvent, buildView, markText, stages } from './timeline'
 import type { Effect, RunEvent, Ticket } from './types'
 
 const ticket: Ticket = {
@@ -124,5 +125,45 @@ describe('text helpers', () => {
   it('says when a ticket is late', () => {
     expect(timeLeft('2026-12-24T14:00:00Z', Date.parse('2026-12-24T10:00:00Z'))).toEqual({ text: '4 h left', late: false })
     expect(timeLeft('2026-12-24T14:00:00Z', Date.parse('2026-12-24T15:00:00Z')).late).toBe(true)
+  })
+})
+
+describe('stages', () => {
+  const events = recording.events as unknown as RunEvent[]
+  const at = (n: number) => stages(buildView(events.slice(0, n))).map((s) => s.state)
+  const upTo = (kind: string) => events.findIndex((e) => e.kind === kind) + 1
+
+  it('follows a real run from evidence to approval', () => {
+    expect(at(0)).toEqual(['todo', 'todo', 'todo', 'todo', 'todo', 'todo'])
+    expect(at(upTo('tool_call'))[0]).toBe('now')
+    expect(at(upTo('reasoning_started')).slice(0, 2)).toEqual(['done', 'now'])
+    expect(at(upTo('approval'))).toEqual(['done', 'done', 'done', 'skipped', 'skipped', 'now'])
+    expect(at(events.length)).toEqual(['done', 'done', 'done', 'skipped', 'skipped', 'done'])
+  })
+
+  it('never goes back once an action has been answered', () => {
+    const answered = events.flatMap((e, i) => (e.kind === 'action_result' ? [i + 1] : []))
+    expect(answered).toHaveLength(3)
+    for (const n of answered) expect(at(n)).toEqual(['done', 'done', 'done', 'skipped', 'skipped', 'now'])
+  })
+
+  it('says so when a run ends early', () => {
+    const end = (n: number, more: object) =>
+      stages(buildView([...events.slice(0, n), { ...events.at(-1), ...more } as RunEvent])).map((s) => [s.state, s.note])
+    const early = end(upTo('sample'), { outcome: 'undecided', decision: null, limit: true })
+    expect(early[1]).toEqual(['stopped', '1 of 3 in'])
+    expect(early[2]).toEqual(['todo', 'Not reached'])
+    const undone = end(upTo('approval') - 1, { outcome: 'incomplete', unfinished: ['quarantine_email'] })
+    expect(undone[5]).toEqual(['todo', 'Not reached'])
+    const partly = end(upTo('action_result'), { outcome: 'incomplete', unfinished: ['open_ticket'] })
+    expect(partly[5]).toEqual(['stopped', '1 answered'])
+  })
+
+  it('reports the votes that were really cast', () => {
+    expect(stages(buildView(events)).map((s) => s.note)).toEqual(['4 strong', '3 of 3', 'Agrees', 'Not needed', 'Not needed', '3 answered'])
+  })
+
+  it('never shows two stages in progress', () => {
+    for (let n = 0; n <= events.length; n++) expect(at(n).filter((s) => s === 'now').length).toBeLessThan(2)
   })
 })

@@ -3,33 +3,31 @@
 @theme {
   --font-sans: 'Atkinson Hyperlegible Next Variable', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Atkinson Hyperlegible Mono Variable', ui-monospace, Consolas, monospace;
+  --font-display: 'Saira Variable', 'Atkinson Hyperlegible Next Variable', ui-sans-serif, sans-serif;
 
-  /* Ink, desk and paper: the page. */
-  --color-ink: #14213a;
-  --color-ink-2: #46536d;
-  --color-desk: #e6ebf1;
-  --color-desk-2: #d3dbe5;
-  --color-line: #c1cbd8;
-  --color-paper: #ffffff;
-  --color-postal: #1f4b99;
-  --color-postal-2: #163872;
+  /* The instrument: every surface is dark. Only the email is lit, see .sheet below. */
+  --color-ink: #ecf2fb;
+  --color-ink-2: #a9b9d2;
+  --color-desk: #111c2f;
+  --color-desk-2: #0b1424;
+  --color-line: #2c3e5d;
+  --color-paper: #192740;
+  --color-postal: #a6cbff;
+  --color-postal-2: #d3e5ff;
 
   /* Verdicts. Always shown with a shape and a word as well. */
-  --color-phishing: #b0261d;
-  --color-suspicious: #865400;
-  --color-legitimate: #17694a;
+  --color-phishing: #ff9d92;
+  --color-suspicious: #f3c26b;
+  --color-legitimate: #84d9b1;
 
   /* The agent's panel. */
-  --color-night: #111b31;
-  --color-night-2: #1b2844;
-  --color-night-3: #2f3f61;
-  --color-chalk: #eef2f8;
-  --color-chalk-2: #aebad0;
-  --color-signal: #8db8ff;
+  --color-night: #111c2f;
+  --color-night-2: #192740;
+  --color-night-3: #324666;
+  --color-chalk: #ecf2fb;
+  --color-chalk-2: #a9b9d2;
+  --color-signal: #8dbcff;
   --color-senior: #d5b3f5;
-  --color-night-phishing: #ff9d92;
-  --color-night-suspicious: #f3c26b;
-  --color-night-legitimate: #84d9b1;
 
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -39,6 +37,8 @@
 
 @layer base {
   html {
+    --hole: var(--color-night);
+    color-scheme: dark;
     color: var(--color-ink);
     background: var(--color-desk);
     scrollbar-gutter: stable;
@@ -54,6 +54,12 @@
     text-wrap: balance;
     line-height: 1.2;
   }
+  h1,
+  .display {
+    font-family: var(--font-display);
+    font-stretch: 114%;
+    letter-spacing: -0.01em;
+  }
   button,
   summary,
   [role='tab'] {
@@ -63,7 +69,7 @@
     cursor: not-allowed;
   }
   :focus-visible {
-    outline: 3px solid var(--color-postal);
+    outline: 3px solid var(--color-signal);
     outline-offset: 2px;
     border-radius: 3px;
   }
@@ -71,13 +77,7 @@
     scrollbar-color: var(--color-night-3) transparent;
   }
   main {
-    scrollbar-color: #8f9db3 transparent;
-  }
-  .night :focus-visible {
-    outline-color: var(--color-signal);
-  }
-  .night dialog :focus-visible {
-    outline-color: var(--color-postal);
+    scrollbar-color: var(--color-night-3) transparent;
   }
   summary::-webkit-details-marker {
     display: none;
@@ -86,11 +86,66 @@
     list-style: none;
   }
   dialog::backdrop {
-    background: rgb(17 27 49 / 0.6);
+    background: rgb(6 11 21 / 0.75);
   }
 }
 
 @layer components {
+  /* The email under examination: the one lit thing on the page. The light colours apply only inside it. */
+  .sheet {
+    --hole: #fff;
+    --color-ink: #14213a;
+    --color-ink-2: #46536d;
+    --color-line: #c1cbd8;
+    --color-paper: #fff;
+    --color-desk: #e6ebf1;
+    --color-postal: #1f4b99;
+    --color-phishing: #b0261d;
+    --color-suspicious: #865400;
+    --color-legitimate: #17694a;
+    color-scheme: light;
+    position: relative;
+    isolation: isolate;
+    color: var(--color-ink);
+    background: #fff;
+    box-shadow: 0 0 90px -18px rgb(166 203 255 / 0.38);
+    view-transition-name: sheet;
+  }
+  .sheet :focus-visible {
+    outline-color: #1f4b99;
+  }
+  .sheet h1 {
+    font-family: var(--font-sans);
+    letter-spacing: 0;
+  }
+
+  /* Passes over the email only while the agent is working on it. */
+  .beam {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    mix-blend-mode: multiply;
+  }
+  .beam::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(transparent 72%, #cfe1fb 99.6%, #5b8fdc 99.6%);
+    animation: beam 3.2s linear infinite;
+  }
+
+  /* The samples' lines meet at the verdict. */
+  .converge {
+    animation: reveal 300ms var(--ease-out) backwards;
+  }
+  .converge .dissent {
+    stroke-dasharray: 4 4;
+  }
+  .flow {
+    animation: trace 1.2s 200ms var(--ease-out) backwards;
+  }
+
   /* Words in the email that a check pointed to. The line style repeats the strength, so colour is not needed. */
   .spot {
     color: inherit;
@@ -143,6 +198,30 @@
   }
 }
 
+@keyframes beam {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(30%);
+  }
+}
+@keyframes reveal {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes trace {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
 @keyframes mark {
   from {
     background-size: 0% 100%;
@@ -185,11 +264,24 @@
 ::view-transition-new(root) {
   animation-duration: 200ms;
 }
+::view-transition-group(sheet),
+::view-transition-group(nav-mark) {
+  animation-duration: 300ms;
+  animation-timing-function: var(--ease-out);
+}
+/* The email slides under the header, never over it. */
+::view-transition-group(top) {
+  z-index: 2;
+}
+::view-transition-group(nav-mark) {
+  z-index: 3;
+}
 
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
   ::after,
+  ::view-transition-group(*),
   ::view-transition-old(root),
   ::view-transition-new(root) {
     animation-duration: 1ms !important;
@@ -197,9 +289,17 @@
     transition-duration: 1ms !important;
     scroll-behavior: auto !important;
   }
+  .beam {
+    display: none;
+  }
   .working {
     animation: none !important;
     width: 100% !important;
     opacity: 0.5;
+  }
+  /* In the stage bar a full fill means done, so a still one stays half full. */
+  .half-when-still {
+    width: 50% !important;
+    opacity: 1;
   }
 }

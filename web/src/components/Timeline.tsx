@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { ACTION, TOOL_LABEL } from '../lib/format'
 import type { EscalationItem, Item, ToolItem, View, VoteItem } from '../lib/timeline'
-import type { Agent } from '../lib/types'
+import type { Agent, Verdict } from '../lib/types'
 import { LevelMark, VerdictMark } from './ui'
 
 function More({ label, children }: { label: string; children: ReactNode }) {
@@ -39,7 +39,7 @@ function ToolStep({ item }: { item: ToolItem }) {
       <p className="font-semibold">{TOOL_LABEL[item.name] ?? ACTION[item.name]?.ask ?? `Tried an unknown tool: ${item.name}`}</p>
       {item.refused ? (
         <p className="mt-1 text-chalk-2">
-          <span className="font-semibold text-night-suspicious">Refused by the rules.</span> {item.result}
+          <span className="font-semibold text-suspicious">Refused by the rules.</span> {item.result}
         </p>
       ) : item.findings.length > 0 ? (
         <ul className="mt-1.5 grid gap-1.5">
@@ -67,6 +67,35 @@ function ToolStep({ item }: { item: ToolItem }) {
   )
 }
 
+const STROKE = { Phishing: 'text-phishing', Suspicious: 'text-suspicious', Legitimate: 'text-legitimate' }
+
+/** One line per sample. Those that agree run solid into the verdict, the others stay dashed. */
+function Converge({ item, verdict }: { item: VoteItem; verdict: Verdict }) {
+  return (
+    <svg
+      viewBox="0 0 100 24"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+      className={`converge hidden h-8 w-full ${item.total > 3 ? '@lg:block' : '@xs:block'}`}
+    >
+      {item.samples.map((s, i) => {
+        const x = ((i + 0.5) / item.total) * 100
+        return (
+          <path
+            key={i}
+            d={`M${x} 0C${x} 14 50 8 50 24`}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            vectorEffect="non-scaling-stroke"
+            className={`${s.verdict ? STROKE[s.verdict] : 'text-chalk-2'} ${s.verdict === verdict ? '' : 'dissent'}`}
+          />
+        )
+      })}
+    </svg>
+  )
+}
+
 function VoteStep({ item }: { item: VoteItem }) {
   const { tally, verifier, reflection } = item
   const agreeing = tally?.verdict ? (tally.votes[tally.verdict] ?? 0) : 0
@@ -75,51 +104,55 @@ function VoteStep({ item }: { item: VoteItem }) {
     <Step agent={item.agent} strong>
       <p className="font-semibold">{item.agent === 'senior' ? 'The senior analyst votes' : 'Voting on the verdict'}</p>
       <p className="mt-0.5 text-chalk-2">The model weighs the same evidence {item.total} separate times.</p>
-      <ol className="mt-3 grid gap-2 sm:grid-cols-[repeat(auto-fit,minmax(7.25rem,1fr))]">
-        {Array.from({ length: item.total }, (_, i) => {
-          const s = item.samples[i]
-          return s ? (
-            <li key={i} className="ballot flex min-w-0 items-center justify-between rounded-sm bg-night-2 px-3 py-2 ring-1 ring-night-3 sm:block sm:px-1 sm:py-3 sm:text-center">
-              <span className="block text-sm text-chalk-2">Sample {i + 1}</span>
-              <span className="block text-[0.95rem] sm:mt-1">
-                <VerdictMark verdict={s.verdict} night>
-                  {s.verdict ?? 'Unreadable'}
-                </VerdictMark>
-              </span>
-            </li>
-          ) : (
-            <li key={i} className="flex min-w-0 items-center justify-between rounded-sm border border-dashed border-night-3 px-3 py-2 text-sm text-chalk-2 sm:block sm:px-1 sm:py-3 sm:text-center">
-              Sample {i + 1}
-              <span className="block text-[0.95rem] sm:mt-1">Not in yet</span>
-            </li>
-          )
-        })}
-      </ol>
+      <div className="@container mt-3">
+        <ol className={`grid gap-2 ${item.total > 3 ? '@lg:grid-cols-5' : '@xs:grid-cols-3'}`}>
+          {Array.from({ length: item.total }, (_, i) => {
+            const s = item.samples[i]
+            const cell = `flex min-w-0 items-center justify-between gap-2 px-3 py-2 text-sm ${item.total > 3 ? '@lg:block @lg:px-1 @lg:py-3 @lg:text-center' : '@xs:block @xs:px-1 @xs:py-3 @xs:text-center'}`
+            return s ? (
+              <li key={i} className={`ballot bg-night-2 ring-1 ring-night-3 ${cell}`}>
+                <span className="block text-chalk-2">Sample {i + 1}</span>
+                <span className="mt-0.5 block">
+                  <VerdictMark verdict={s.verdict}>{s.verdict ?? 'Unreadable'}</VerdictMark>
+                </span>
+              </li>
+            ) : (
+              <li key={i} className={`border border-dashed border-night-3 text-chalk-2 ${cell}`}>
+                <span className="block">Sample {i + 1}</span>
+                <span className="mt-0.5 block">Not in yet</span>
+              </li>
+            )
+          })}
+        </ol>
+        {tally?.verdict && <Converge item={item} verdict={tally.verdict} />}
+        {tally && (
+          <p className={`enter ${tally.verdict ? item.total > 3 ? 'mt-2 @lg:mt-0 @lg:text-center' : 'mt-2 @xs:mt-0 @xs:text-center' : 'mt-3'}`}>
+            {tally.verdict ? (
+              <>
+                <span className="display text-xl">
+                  <VerdictMark verdict={tally.verdict} />
+                </span>{' '}
+                {tied
+                  ? 'is the most serious answer in a tied vote, so it stands for now.'
+                  : `wins with ${agreeing} of ${item.total} samples.`}
+              </>
+            ) : (
+              'Too few samples gave a readable answer, so there is no verdict.'
+            )}
+          </p>
+        )}
+      </div>
       {item.samples.some((s) => s.trace) && (
         <More label="Read the reasoning">
           {item.samples.map((s, i) => `Sample ${i + 1}\n${s.trace || 'No reasoning was returned.'}`).join('\n\n')}
         </More>
-      )}
-      {tally && (
-        <p className="enter mt-3">
-          {tally.verdict ? (
-            <>
-              <VerdictMark verdict={tally.verdict} night />{' '}
-              {tied
-                ? 'is the most serious answer in a tied vote, so it stands for now.'
-                : `wins with ${agreeing} of ${item.total} samples.`}
-            </>
-          ) : (
-            'Too few samples gave a readable answer, so there is no verdict.'
-          )}
-        </p>
       )}
       {verifier && (
         <p className="enter mt-2">
           <span className="font-semibold">{verifier.agrees ? 'The rule check agrees.' : 'The rule check objects.'}</span>{' '}
           <span className="text-chalk-2">
             {verifier.agrees
-              ? `It counted ${verifier.strong} strong and ${verifier.weak} weak signs without reading the email.`
+              ? `It counted ${verifier.strong} strong and ${verifier.weak} weak ${verifier.weak === 1 ? 'sign' : 'signs'} without reading the email.`
               : verifier.note}
           </span>
         </p>
@@ -134,7 +167,7 @@ function VoteStep({ item }: { item: VoteItem }) {
               <>The model kept its verdict of {reflection.before}.</>
             ) : (
               <>
-                Changed from {reflection.before} to <VerdictMark verdict={reflection.after} night />.
+                Changed from {reflection.before} to <VerdictMark verdict={reflection.after} />.
               </>
             )}
           </p>
@@ -158,9 +191,9 @@ function Escalation({ item, by }: { item: EscalationItem; by: string }) {
         ))}
       </ol>
       {item.done && (
-        <div className="enter rounded-sm bg-night-2 p-4 ring-1 ring-senior/50">
+        <div className="enter bg-night-2 p-4 ring-1 ring-senior/50">
           <p className="font-semibold">
-            Second opinion: <VerdictMark verdict={item.done.verdict} night />
+            Second opinion: <VerdictMark verdict={item.done.verdict} />
           </p>
           {item.done.text && <p className="mt-1 whitespace-pre-wrap break-words text-chalk-2">{item.done.text}</p>}
         </div>

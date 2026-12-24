@@ -5,7 +5,7 @@ import type { Decision, Finding, ParsedEmail, Verdict } from '../lib/types'
 
 type Spot = { find: string; level: 'strong' | 'weak' | 'info'; why: string; words?: boolean }
 
-const safeLinks = (text: string) => text.replace(/https?:\/\/\S+/gi, defang)
+export const safeLinks = (text: string) => text.replace(/https?:\/\/\S+/gi, defang)
 
 function Marked({ text, spots }: { text: string; spots: Spot[] }) {
   return markText(text, spots).map((p, i) =>
@@ -71,12 +71,14 @@ interface Props {
   date: Date
   /** What to say where the verdict will land. */
   waiting: string
+  /** The agent is working on it right now. */
+  live: boolean
 }
 
 const Cut = ({ children }: { children: ReactNode }) => <p className="mt-2 text-sm text-ink-2">{children}</p>
 
 /** The email as evidence. Every value is plain text: no HTML, images, links or attachments are used. */
-export function EmailPaper({ email, findings, decision, date, waiting }: Props) {
+export function EmailPaper({ email, findings, decision, date, waiting, live }: Props) {
   const spots = useMemo(() => {
     const all: Record<string, Spot[]> = { from: [], reply_to: [], text: [], link: [], attachment: [] }
     for (const f of findings) {
@@ -92,7 +94,7 @@ export function EmailPaper({ email, findings, decision, date, waiting }: Props) 
   const noted = findings.some((f) => f.level === 'info' && f.spots.length > 0)
 
   return (
-    <article aria-label="The email being investigated" className="bg-paper shadow-[0_1px_0_var(--color-line),0_18px_40px_-24px_rgb(20_33_58/0.55)]">
+    <article aria-label="The email being investigated" className="sheet mx-auto max-w-3xl rounded-sm">
       <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 border-b border-line p-5 sm:p-6">
         <h1 className="min-w-0 flex-[1_1_16rem] text-2xl font-bold break-words">
           {email.subject ? <Marked text={email.subject} spots={spots.text} /> : 'No subject'}
@@ -220,6 +222,7 @@ export function EmailPaper({ email, findings, decision, date, waiting }: Props) 
           <>Shown as plain text{email.body_from_html ? ', converted from HTML' : ''}. Links and images are never opened.</>
         )}
       </footer>
+      {live && <div className="beam" aria-hidden="true" />}
     </article>
   )
 }

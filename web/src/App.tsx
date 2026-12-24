@@ -70,7 +70,7 @@ function PasscodeDialog() {
       ref={dialog}
       aria-labelledby="passcode-title"
       onClose={() => finish(false)}
-      className="m-auto w-[min(28rem,calc(100vw-2rem))] border-t-8 border-postal bg-paper p-6 text-ink"
+      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-lg border border-night-3 bg-paper p-6 text-ink"
     >
       <form
         onSubmit={async (e) => {
@@ -91,7 +91,7 @@ function PasscodeDialog() {
           }
         }}
       >
-        <h2 id="passcode-title" className="text-2xl font-bold">
+        <h2 id="passcode-title" className="display text-2xl font-bold">
           Enter the demo passcode
         </h2>
         <p className="mt-1 text-ink-2">Live runs use a shared model quota, so they need a passcode. The recorded run does not.</p>
@@ -106,7 +106,7 @@ function PasscodeDialog() {
           required
           aria-invalid={!!problem}
           aria-describedby={problem ? 'passcode-problem' : undefined}
-          className="mt-1 min-h-11 w-full rounded-md border border-ink-2 px-3"
+          className="mt-1 min-h-11 w-full rounded-md border border-ink-2 bg-desk-2 px-3"
         />
         {problem && (
           <p id="passcode-problem" role="alert" className="mt-2 font-semibold text-phishing">
@@ -140,9 +140,9 @@ function ResetDialog() {
       <dialog
         ref={dialog}
         aria-labelledby="reset-title"
-        className="m-auto w-[min(28rem,calc(100vw-2rem))] border-t-8 border-phishing bg-paper p-6 text-ink"
+        className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-lg border border-phishing bg-paper p-6 text-ink"
       >
-        <h2 id="reset-title" className="text-2xl font-bold">
+        <h2 id="reset-title" className="display text-2xl font-bold">
           Reset the demo?
         </h2>
         <p className="mt-2">
@@ -155,7 +155,7 @@ function ResetDialog() {
             Keep everything
           </Button>
           <Button
-            className="border-phishing! bg-phishing! text-white"
+            className="border-phishing! bg-phishing! text-night"
             onClick={() => {
               stopAll()
               resetDemo()
@@ -222,18 +222,14 @@ export function App() {
       >
         Skip to content
       </a>
-      <header className="night bg-ink text-white">
-        <div className="flex min-h-15 flex-wrap items-center gap-x-6 px-4 sm:px-6">
-          <a href="#/" className="flex min-h-11 items-center gap-2.5 text-xl font-extrabold">
+      <header className="night relative z-10 border-b border-line bg-desk-2 text-white [view-transition-name:top]">
+        <div className="flex min-h-[calc(3.75rem-1px)] flex-wrap items-center gap-x-3 px-4 sm:gap-x-6 sm:px-6">
+          <a href="#/" className="display flex min-h-11 items-center gap-2.5 text-xl font-bold">
             <svg viewBox="0 0 32 24" className="h-6 w-8" aria-hidden="true">
-              <path d="M1 1h30v22H1z" fill="#fff" />
-              <path d="m1 1 15 12L31 1" fill="none" stroke="#14213a" strokeWidth="2" />
-              <path
-                d="M1 15c5-4 5 4 10 0s5 4 10 0 5 4 10 0M1 19.500c5-4 5 4 10 0s5 4 10 0 5 4 10 0"
-                fill="none"
-                stroke="#c93a30"
-                strokeWidth="1.800"
-              />
+              <path d="M4 2h24v20H4z" fill="#fff" />
+              <path d="m4 2 12 9.500L28 2" fill="none" stroke="#0b1424" strokeWidth="2" />
+              <path d="M0 15.500h32" stroke="#0b1424" strokeWidth="5" />
+              <path d="M0 15.500h32" stroke="#8dbcff" strokeWidth="2.400" />
             </svg>
             PhishGuard
           </a>
@@ -243,9 +239,12 @@ export function App() {
                 key={href}
                 href={href}
                 aria-current={here === href ? 'page' : undefined}
-                className={`grid min-h-11 place-items-center border-b-4 px-1.5 text-sm whitespace-nowrap min-[375px]:px-2 min-[375px]:text-[0.95rem] sm:px-3 sm:text-base ${here === href ? 'border-white font-semibold' : 'border-transparent text-chalk-2 hover:text-white'}`}
+                className={`relative grid min-h-11 place-items-center px-1.5 md:min-h-[calc(3.75rem-1px)] text-sm whitespace-nowrap min-[375px]:px-2 min-[375px]:text-[0.95rem] sm:px-3 sm:text-base ${here === href ? 'font-semibold' : 'text-chalk-2 hover:text-white'}`}
               >
                 {label}
+                {here === href && (
+                  <span aria-hidden="true" className="absolute inset-x-1.5 bottom-0 h-[3px] bg-signal [view-transition-name:nav-mark] sm:inset-x-3" />
+                )}
               </a>
             ))}
           </nav>

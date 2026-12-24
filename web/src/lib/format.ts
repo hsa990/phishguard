@@ -105,3 +105,26 @@ export function ticketsToCsv(tickets: Ticket[]): string {
   const rows = [columns.join(','), ...tickets.map((t) => columns.map((c) => cell(String(t[c]))).join(','))]
   return '\ufeff' + rows.join('\r\n') + '\r\n' // the first character tells Excel this is UTF-8
 }
+
+/** The server names the estimate's reasons briefly. These are the same reasons in plain words. */
+const REASON: Record<string, string> = {
+  blocklist: 'Sender is on your blocklist',
+  'several senders': 'More than one sender address',
+  'failed sender check': 'Failed a sender check',
+  lookalike: 'Address imitates a known one',
+  'resembles the trusted domain': 'Address imitates a known one',
+  'shortened link': 'Shortened link hides its destination',
+  'raw ip': 'Link to a bare IP address',
+  'unencrypted http': 'Unencrypted link',
+  urgency: 'Urgent wording',
+  'not fully readable': 'Could not be read in full',
+  'faked sender address': 'Sender name shows a different address',
+  'free mail account': 'Claims a role from a free mail account',
+  'reply-to points to': 'Replies go to another address',
+  'asks for:': 'Asks for something sensitive',
+  'domain previously confirmed phishing': 'Domain already confirmed as phishing',
+}
+
+export const reasonsInWords = (reasons: string[]): string[] => [
+  ...new Set(reasons.map((r) => (Object.hasOwn(REASON, r) ? REASON[r] : r.charAt(0).toUpperCase() + r.slice(1)))),
+]

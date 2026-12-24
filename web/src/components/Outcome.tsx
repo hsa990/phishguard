@@ -46,9 +46,9 @@ export function ApprovalCard({ name, args, warnings, busy, recorded, onAnswer }:
       ref={box}
       tabIndex={-1}
       aria-labelledby="approval-title"
-      className="enter border-t-4 border-signal bg-night-2 px-5 py-4 outline-none sm:px-7"
+      className="enter border-t-2 border-signal bg-night-2 px-5 py-4 outline-none sm:px-7"
     >
-      <h2 id="approval-title" className="text-xl font-bold">
+      <h2 id="approval-title" className="display text-xl font-bold">
         {words.ask}
       </h2>
       <p className="mt-0.5 text-chalk-2">{words.effect(args)}</p>
@@ -61,7 +61,7 @@ export function ApprovalCard({ name, args, warnings, busy, recorded, onAnswer }:
         ))}
       </dl>
       {warnings.map((w) => (
-        <p key={w} className="mt-3 border-l-4 border-night-suspicious pl-3 font-semibold text-night-suspicious">
+        <p key={w} className="mt-3 border-l-4 border-suspicious pl-3 font-semibold text-suspicious">
           Check this first: {w}
         </p>
       ))}
@@ -69,10 +69,10 @@ export function ApprovalCard({ name, args, warnings, busy, recorded, onAnswer }:
         <p className="mt-4 font-semibold">{recorded}</p>
       ) : (
         <div className="mt-4 flex flex-wrap gap-3">
-          <Button look="night" disabled={busy} onClick={() => reply('deny')}>
+          <Button look="secondary" disabled={busy} onClick={() => reply('deny')}>
             Deny
           </Button>
-          <Button look="night-primary" disabled={busy} onClick={() => reply('approve')}>
+          <Button look="primary" disabled={busy} onClick={() => reply('approve')}>
             {words.approve}
           </Button>
         </div>
@@ -80,6 +80,8 @@ export function ApprovalCard({ name, args, warnings, busy, recorded, onAnswer }:
     </section>
   )
 }
+
+const EDGE = { Phishing: 'border-phishing', Suspicious: 'border-suspicious', Legitimate: 'border-legitimate' }
 
 const TITLE = {
   decided: 'Investigation finished',
@@ -94,13 +96,13 @@ export function VerdictPanel({ finish, decision }: { finish: Finish; decision: D
     .map((s) => s.trim())
     .filter(Boolean)
   return (
-    <section aria-labelledby="verdict-title" className="enter mb-6 rounded-md bg-chalk p-5 text-ink">
+    <section aria-labelledby="verdict-title" className={`enter mb-6 border-l-[6px] bg-night-2 p-5 sm:p-6 ${decision?.verdict ? EDGE[decision.verdict] : 'border-chalk-2'}`}>
       <h2 id="verdict-title" tabIndex={-1} className="text-ink-2 outline-none">
         {TITLE[finish.outcome]}
       </h2>
       {decision?.verdict ? (
         <>
-          <p className="mt-1 text-4xl font-extrabold">
+          <p className="display mt-1 text-4xl font-bold sm:text-5xl">
             <VerdictMark verdict={decision.verdict} />
           </p>
           <p className="mt-2">
@@ -111,7 +113,7 @@ export function VerdictPanel({ finish, decision }: { finish: Finish; decision: D
             <p className="mt-2">The senior analyst was asked too, but did not reach a verdict.</p>
           )}
           {decision.verifier_agrees === false && (
-            <p className="mt-3 border-l-4 border-suspicious pl-3 font-semibold">
+            <p className="mt-3 border-l-4 border-suspicious pl-3 font-semibold text-suspicious">
               The fixed rule check does not agree. {decision.verifier_note}
             </p>
           )}

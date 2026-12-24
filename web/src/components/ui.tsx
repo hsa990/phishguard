@@ -1,13 +1,11 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import type { Band, Level, Severity, Verdict } from '../lib/types'
 
-type Look = 'primary' | 'secondary' | 'night' | 'night-primary' | 'plain'
+type Look = 'primary' | 'secondary' | 'plain'
 
 const LOOKS: Record<Look, string> = {
-  primary: 'bg-postal text-white hover:bg-postal-2',
-  secondary: 'border border-ink-2 bg-paper hover:bg-desk',
-  night: 'border border-chalk-2 text-chalk hover:bg-night-3',
-  'night-primary': 'bg-chalk text-night hover:bg-white',
+  primary: 'bg-chalk text-night hover:bg-white',
+  secondary: 'border border-ink-2 hover:bg-night-3',
   plain: 'text-postal underline underline-offset-4 hover:text-postal-2',
 }
 
@@ -61,18 +59,15 @@ function Shape({ kind, className = '' }: { kind: 'stop' | 'warn' | 'ok' | 'none'
 }
 
 const VERDICT = {
-  Phishing: { shape: 'stop', day: 'text-phishing', night: 'text-night-phishing' },
-  Suspicious: { shape: 'warn', day: 'text-suspicious', night: 'text-night-suspicious' },
-  Legitimate: { shape: 'ok', day: 'text-legitimate', night: 'text-night-legitimate' },
+  Phishing: { shape: 'stop', color: 'text-phishing' },
+  Suspicious: { shape: 'warn', color: 'text-suspicious' },
+  Legitimate: { shape: 'ok', color: 'text-legitimate' },
 } as const
 
-const HOLE = { '--hole': 'var(--color-night)' } as React.CSSProperties
-
-export function VerdictMark({ verdict, night, children }: { verdict: Verdict | null; night?: boolean; children?: ReactNode }) {
+export function VerdictMark({ verdict, children }: { verdict: Verdict | null; children?: ReactNode }) {
   const v = verdict ? VERDICT[verdict] : null
-  const color = v ? (night ? v.night : v.day) : night ? 'text-chalk-2' : 'text-ink-2'
   return (
-    <span className={`inline-flex items-center gap-1.5 align-bottom font-semibold ${color}`} style={night ? HOLE : undefined}>
+    <span className={`inline-flex items-center gap-1.5 align-bottom font-semibold ${v?.color ?? 'text-ink-2'}`}>
       <Shape kind={v?.shape ?? 'none'} />
       {children ?? verdict ?? 'No verdict'}
     </span>
@@ -113,9 +108,9 @@ export function PriorityMark({ band }: { band: Band }) {
 }
 
 const LEVEL: Record<Level, [string, string, string]> = {
-  strong: ['Strong sign', 'text-night-phishing', 'M6.3 1h7.4L19 6.3v7.4L13.7 19H6.3L1 13.7V6.3z'],
-  weak: ['Weak sign', 'text-night-suspicious', 'M10 1.2 19.4 18H.6z'],
-  safe: ['Nothing found', 'text-night-legitimate', 'M10 1a9 9 0 1 0 .01 0z'],
+  strong: ['Strong sign', 'text-phishing', 'M6.3 1h7.4L19 6.3v7.4L13.7 19H6.3L1 13.7V6.3z'],
+  weak: ['Weak sign', 'text-suspicious', 'M10 1.2 19.4 18H.6z'],
+  safe: ['Nothing found', 'text-legitimate', 'M10 1a9 9 0 1 0 .01 0z'],
   info: ['Note', 'text-signal', 'M3 3h14v14H3z'],
 }
 
@@ -135,7 +130,7 @@ export function Notice({ tone = 'info', title, children }: { tone?: 'info' | 'pr
   return (
     <div
       role={tone === 'problem' ? 'alert' : undefined}
-      className={`rounded-md border-2 bg-paper p-4 ${tone === 'problem' ? 'border-phishing' : 'border-postal'}`}
+      className={`rounded-md border bg-paper p-4 ${tone === 'problem' ? 'border-phishing' : 'border-postal'}`}
     >
       <p className="font-semibold">{title}</p>
       {children && <div className="mt-1 max-w-[70ch] text-ink-2">{children}</div>}

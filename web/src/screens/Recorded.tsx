@@ -58,7 +58,7 @@ export function Recorded() {
 
   return (
     <div className="flex flex-col lg:tall:h-[calc(100dvh-3.75rem)]">
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-1 bg-[#fbecc9] px-4 py-2 sm:px-6">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b border-suspicious/60 bg-[#2b2618] px-4 py-2 sm:px-6">
         <p>
           <strong>This is a recording.</strong> Real output from {recording.model} on {dateTime(recording.recorded_at)}. The
           run took {duration(real)}, and long waits are shortened here.
@@ -77,12 +77,12 @@ export function Recorded() {
         status={
           <div className="flex flex-wrap items-center gap-2">
             {next ? (
-              <Button look="night" onClick={() => setPlaying(!playing)}>
+              <Button look="secondary" onClick={() => setPlaying(!playing)}>
                 {playing ? 'Pause' : 'Play'}
               </Button>
             ) : (
               <Button
-                look="night"
+                look="secondary"
                 onClick={() => {
                   setShown(0)
                   setPlaying(true)
@@ -92,14 +92,14 @@ export function Recorded() {
               </Button>
             )}
             <Button
-              look="night"
+              look="secondary"
               aria-label={`Speed ${speed} times. Change speed`}
               onClick={() => setSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length])}
             >
               {speed}×
             </Button>
             {next && (
-              <Button look="night" onClick={() => setShown(total)}>
+              <Button look="secondary" onClick={() => setShown(total)}>
                 Skip to the end
               </Button>
             )}
