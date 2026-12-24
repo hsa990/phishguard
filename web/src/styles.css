@@ -1,0 +1,205 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Atkinson Hyperlegible Next Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Atkinson Hyperlegible Mono Variable', ui-monospace, Consolas, monospace;
+
+  /* Ink, desk and paper: the page. */
+  --color-ink: #14213a;
+  --color-ink-2: #46536d;
+  --color-desk: #e6ebf1;
+  --color-desk-2: #d3dbe5;
+  --color-line: #c1cbd8;
+  --color-paper: #ffffff;
+  --color-postal: #1f4b99;
+  --color-postal-2: #163872;
+
+  /* Verdicts. Always shown with a shape and a word as well. */
+  --color-phishing: #b0261d;
+  --color-suspicious: #865400;
+  --color-legitimate: #17694a;
+
+  /* The agent's panel. */
+  --color-night: #111b31;
+  --color-night-2: #1b2844;
+  --color-night-3: #2f3f61;
+  --color-chalk: #eef2f8;
+  --color-chalk-2: #aebad0;
+  --color-signal: #8db8ff;
+  --color-senior: #d5b3f5;
+  --color-night-phishing: #ff9d92;
+  --color-night-suspicious: #f3c26b;
+  --color-night-legitimate: #84d9b1;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Tall enough for the agent's panel to scroll by itself. On short or zoomed-in screens the page scrolls instead. */
+@custom-variant tall (@media (min-height: 40rem));
+
+@layer base {
+  html {
+    color: var(--color-ink);
+    background: var(--color-desk);
+    scrollbar-gutter: stable;
+  }
+  body {
+    font-family: var(--font-sans);
+    line-height: 1.5;
+    min-height: 100dvh;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+    line-height: 1.2;
+  }
+  button,
+  summary,
+  [role='tab'] {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-postal);
+    outline-offset: 2px;
+    border-radius: 3px;
+  }
+  .night {
+    scrollbar-color: var(--color-night-3) transparent;
+  }
+  main {
+    scrollbar-color: #8f9db3 transparent;
+  }
+  .night :focus-visible {
+    outline-color: var(--color-signal);
+  }
+  .night dialog :focus-visible {
+    outline-color: var(--color-postal);
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary {
+    list-style: none;
+  }
+  dialog::backdrop {
+    background: rgb(17 27 49 / 0.6);
+  }
+}
+
+@layer components {
+  /* Words in the email that a check pointed to. The line style repeats the strength, so colour is not needed. */
+  .spot {
+    color: inherit;
+    background-color: transparent;
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+    padding: 0.05em 0.12em;
+    margin: 0 -0.12em;
+    text-decoration-line: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.2em;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+    animation: mark 300ms var(--ease-out) backwards;
+  }
+  .spot-strong {
+    background-image: linear-gradient(#fbdcd8, #fbdcd8);
+    text-decoration-color: var(--color-phishing);
+  }
+  .spot-weak {
+    background-image: linear-gradient(#fbecc9, #fbecc9);
+    text-decoration-color: var(--color-suspicious);
+    text-decoration-style: dashed;
+  }
+  .spot-info {
+    background-image: linear-gradient(#dde7f7, #dde7f7);
+    text-decoration-color: var(--color-postal);
+    text-decoration-style: dotted;
+  }
+
+  /* The verdict lands on the email as a postal cancellation. */
+  .cancel-ring {
+    animation: press 300ms var(--ease-out) backwards;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  .cancel-wave {
+    stroke-dasharray: 1;
+    animation: draw 700ms var(--ease-out) backwards;
+  }
+
+  .enter {
+    animation: enter 200ms var(--ease-out) backwards;
+  }
+  .ballot {
+    animation: turn 300ms var(--ease-out) backwards;
+  }
+  .working {
+    animation: working 1.4s linear infinite;
+  }
+}
+
+@keyframes mark {
+  from {
+    background-size: 0% 100%;
+    text-decoration-color: transparent;
+  }
+}
+@keyframes press {
+  from {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes turn {
+  from {
+    opacity: 0;
+    transform: perspective(400px) rotateX(-80deg);
+  }
+}
+@keyframes working {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 200ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+  .working {
+    animation: none !important;
+    width: 100% !important;
+    opacity: 0.5;
+  }
+}

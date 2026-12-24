@@ -1,0 +1,11 @@
+From: Microsoft 365 Security <alerts@micros0ft.com>
+To: hisham@company.com
+Subject: Sign-in blocked, confirm your identity now
+Content-Type: text/plain
+
+We blocked a sign-in attempt on your Microsoft 365 account.
+
+Confirm your identity immediately or access will be suspended:
+http://192.168.44.9/m365/confirm
+
+Microsoft Account Team
