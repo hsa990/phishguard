@@ -1,9 +1,10 @@
 import { Component, type ReactNode, useEffect, useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
-import { Button, Notice } from './components/ui'
+import { Button, GoLink, Logo, Notice } from './components/ui'
 import { ApiError, onPasscodeNeeded, tryPasscode } from './lib/api'
+import { useRoute } from './lib/route'
 import { refreshPlan, stopAll } from './lib/run'
 import { resetDemo, useStore } from './lib/store'
+import { Home } from './screens/Home'
 import { How } from './screens/How'
 import { Inbox } from './screens/Inbox'
 import { Investigate } from './screens/Investigate'
@@ -11,35 +12,12 @@ import { Recorded } from './screens/Recorded'
 import { Results } from './screens/Results'
 
 const NAV = [
-  ['#/', 'Inbox'],
+  ['#/inbox', 'Inbox'],
   ['#/results', 'Results'],
   ['#/recorded', 'Recorded run'],
   ['#/how', 'How it works'],
 ]
-const TITLES: Record<string, string> = { results: 'Results', recorded: 'Recorded run', how: 'How it works', email: 'Investigation' }
-
-function useRoute(): string[] {
-  const [hash, setHash] = useState(location.hash)
-  useEffect(() => {
-    const change = () => {
-      const go = () => setHash(location.hash)
-      const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-      if (document.startViewTransition && !still) document.startViewTransition(() => flushSync(go))
-      else go()
-    }
-    addEventListener('hashchange', change)
-    return () => removeEventListener('hashchange', change)
-  }, [])
-  return hash.replace(/^#\/?/, '').split('/').map(decodeURIComponentSafe)
-}
-
-function decodeURIComponentSafe(text: string): string {
-  try {
-    return decodeURIComponent(text)
-  } catch {
-    return ''
-  }
-}
+const TITLES: Record<string, string> = { results: 'Results', recorded: 'Recorded run', how: 'How it works', email: 'Case' }
 
 function PasscodeDialog() {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -70,7 +48,7 @@ function PasscodeDialog() {
       ref={dialog}
       aria-labelledby="passcode-title"
       onClose={() => finish(false)}
-      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-lg border border-night-3 bg-paper p-6 text-ink"
+      className="m-auto w-[min(28rem,calc(100vw-2rem))] border border-edge bg-panel p-6 text-ink"
     >
       <form
         onSubmit={async (e) => {
@@ -91,7 +69,7 @@ function PasscodeDialog() {
           }
         }}
       >
-        <h2 id="passcode-title" className="display text-2xl font-bold">
+        <h2 id="passcode-title" className="display text-3xl">
           Enter the demo passcode
         </h2>
         <p className="mt-1 text-ink-2">Live runs use a shared model quota, so they need a passcode. The recorded run does not.</p>
@@ -106,7 +84,7 @@ function PasscodeDialog() {
           required
           aria-invalid={!!problem}
           aria-describedby={problem ? 'passcode-problem' : undefined}
-          className="mt-1 min-h-11 w-full rounded-md border border-ink-2 bg-desk-2 px-3"
+          className="mt-1 min-h-11 w-full border border-edge bg-desk-2 px-3"
         />
         {problem && (
           <p id="passcode-problem" role="alert" className="mt-2 font-semibold text-phishing">
@@ -133,16 +111,16 @@ function ResetDialog() {
       <button
         type="button"
         onClick={() => dialog.current?.showModal()}
-        className="min-h-11 rounded-md px-3 text-chalk-2 hover:text-white"
+        className="min-h-11 px-3 text-ink-2 hover:text-lime"
       >
         Reset demo
       </button>
       <dialog
         ref={dialog}
         aria-labelledby="reset-title"
-        className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-lg border border-phishing bg-paper p-6 text-ink"
+        className="m-auto w-[min(28rem,calc(100vw-2rem))] border border-phishing bg-panel p-6 text-ink"
       >
-        <h2 id="reset-title" className="display text-2xl font-bold">
+        <h2 id="reset-title" className="display text-3xl">
           Reset the demo?
         </h2>
         <p className="mt-2">
@@ -155,13 +133,13 @@ function ResetDialog() {
             Keep everything
           </Button>
           <Button
-            className="border-phishing! bg-phishing! text-night"
+            className="border-phishing! bg-phishing! text-desk"
             onClick={() => {
               stopAll()
               resetDemo()
               void refreshPlan()
               dialog.current?.close()
-              location.hash = '#/'
+              location.hash = '#/inbox'
             }}
           >
             Reset demo
@@ -194,7 +172,8 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
 }
 
 export function App() {
-  const [screen, name = ''] = useRoute()
+  const { screen, name, query } = useRoute()
+  const home = !screen
   const storageFull = useStore((s) => s.storageFull)
   const main = useRef<HTMLElement>(null)
   const first = useRef(true)
@@ -209,7 +188,7 @@ export function App() {
     }
   }, [screen, name])
 
-  const here = `#/${['results', 'recorded', 'how'].includes(screen) ? screen : ''}`
+  const here = home ? '' : `#/${['results', 'recorded', 'how'].includes(screen) ? screen : 'inbox'}`
   return (
     <div className="flex min-h-dvh flex-col">
       <a
@@ -218,20 +197,20 @@ export function App() {
           e.preventDefault()
           main.current?.focus()
         }}
-        className="sr-only focus:not-sr-only focus:absolute focus:z-20 focus:bg-paper focus:p-3"
+        className="sr-only focus:not-sr-only focus:absolute focus:z-20 focus:bg-panel focus:p-3"
       >
         Skip to content
       </a>
-      <header className="night relative z-10 border-b border-line bg-desk-2 text-white [view-transition-name:top]">
+      <header className="relative z-10 border-b border-line bg-desk-2 [view-transition-name:top]">
         <div className="flex min-h-[calc(3.75rem-1px)] flex-wrap items-center gap-x-3 px-4 sm:gap-x-6 sm:px-6">
-          <a href="#/" className="display flex min-h-11 items-center gap-2.5 text-xl font-bold">
-            <svg viewBox="0 0 32 24" className="h-6 w-8" aria-hidden="true">
-              <path d="M4 2h24v20H4z" fill="#fff" />
-              <path d="m4 2 12 9.500L28 2" fill="none" stroke="#0b1424" strokeWidth="2" />
-              <path d="M0 15.500h32" stroke="#0b1424" strokeWidth="5" />
-              <path d="M0 15.500h32" stroke="#8dbcff" strokeWidth="2.400" />
-            </svg>
-            PhishGuard
+          <a
+            href="#/"
+            aria-label="PhishGuard home"
+            aria-current={home ? 'page' : undefined}
+            className="flex min-h-11 items-center gap-2.5 text-[1.55rem] font-bold tracking-[-0.06em]"
+          >
+            <Logo className="h-7 w-[1.875rem]" />
+            phishguard
           </a>
           <nav aria-label="Main" className="order-last -mx-1 flex w-full overflow-x-auto md:order-none md:w-auto">
             {NAV.map(([href, label]) => (
@@ -239,17 +218,23 @@ export function App() {
                 key={href}
                 href={href}
                 aria-current={here === href ? 'page' : undefined}
-                className={`relative grid min-h-11 place-items-center px-1.5 md:min-h-[calc(3.75rem-1px)] text-sm whitespace-nowrap min-[375px]:px-2 min-[375px]:text-[0.95rem] sm:px-3 sm:text-base ${here === href ? 'font-semibold' : 'text-chalk-2 hover:text-white'}`}
+                className={`relative grid min-h-11 place-items-center px-1.5 text-sm whitespace-nowrap -outline-offset-3! min-[375px]:px-2 min-[375px]:text-[0.95rem] sm:px-3 sm:text-base md:min-h-[calc(3.75rem-1px)] ${here === href ? 'font-semibold text-lime' : 'text-ink-2 hover:text-ink'}`}
               >
                 {label}
                 {here === href && (
-                  <span aria-hidden="true" className="absolute inset-x-1.5 bottom-0 h-[3px] bg-signal [view-transition-name:nav-mark] sm:inset-x-3" />
+                  <span aria-hidden="true" className="absolute inset-x-1.5 bottom-0 h-[3px] bg-lime [view-transition-name:nav-mark] sm:inset-x-3" />
                 )}
               </a>
             ))}
           </nav>
           <div className="ml-auto">
-            <ResetDialog />
+            {home ? (
+              <GoLink look="secondary" href="#/inbox" className="gap-2.5! px-3!">
+                Open inbox
+              </GoLink>
+            ) : (
+              <ResetDialog />
+            )}
           </div>
         </div>
       </header>
@@ -260,7 +245,7 @@ export function App() {
           </Notice>
         </div>
       )}
-      <main ref={main} id="main" tabIndex={-1} className="flex-1 outline-none">
+      <main ref={main} id="main" tabIndex={-1} className="flex flex-1 flex-col outline-none">
         <Boundary key={`${screen}/${name}`}>
           {screen === 'results' ? (
             <Results />
@@ -270,8 +255,10 @@ export function App() {
             <Recorded />
           ) : screen === 'email' ? (
             <Investigate name={name} />
+          ) : home ? (
+            <Home />
           ) : (
-            <Inbox />
+            <Inbox query={query} />
           )}
         </Boundary>
       </main>

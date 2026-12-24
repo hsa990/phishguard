@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useState } from 'react'
 import { Button, Empty, SeverityMark, VerdictMark } from '../components/ui'
+import { plain } from '../lib/evidence'
 import { dateTime, ticketsToCsv, timeLeft } from '../lib/format'
 import { type Folder, useStore } from '../lib/store'
 
@@ -21,7 +22,7 @@ function Section({ id, title, aside, children }: { id: string; title: string; as
   return (
     <section aria-labelledby={id} className="mt-11 min-w-0">
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-        <h2 id={id} className="display text-2xl font-bold">
+        <h2 id={id} className="display text-3xl">
           {title}
         </h2>
         {aside}
@@ -39,12 +40,12 @@ function Moved({ folder, empty }: { folder: Folder; empty: string }) {
   return (
     <ul className="border-t border-line">
       {rows.map(([name, mail]) => (
-        <li key={name} className="border-b border-line bg-paper px-4 py-3">
-          <a href={`#/email/${name}`} className="font-semibold text-postal underline underline-offset-4">
-            {parsed[name]?.subject || name}
+        <li key={name} className="border-b border-line bg-panel px-4 py-3">
+          <a href={`#/email/${name}`} className="font-semibold wrap-anywhere text-lime underline underline-offset-4">
+            {plain(parsed[name]?.subject ?? '') || name}
           </a>
           <p className="font-mono text-[0.95rem] break-all text-ink-2">{parsed[name]?.address}</p>
-          {mail.reason && <p className="mt-1 break-words">{mail.reason}</p>}
+          {mail.reason && <p className="mt-1 wrap-anywhere">{plain(mail.reason)}</p>}
         </li>
       ))}
     </ul>
@@ -65,9 +66,9 @@ export function Results() {
   const byDue = [...tickets].sort((a, b) => a.sla_due.localeCompare(b.sla_due))
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
-      <h1 className="text-3xl font-bold sm:text-4xl">Results</h1>
-      <p className="mt-2 max-w-[65ch] text-ink-2">
+    <div className="mx-auto w-full max-w-[84rem] px-4 py-8 sm:px-8 sm:py-10">
+      <h1 className="text-5xl sm:text-6xl">Results</h1>
+      <p className="mt-4 max-w-[65ch] text-ink-2">
         Everything here was approved by you and is kept in this browser only. No email was sent, moved or blocked in the real
         world.
       </p>
@@ -85,7 +86,7 @@ export function Results() {
           <Empty title="No tickets yet">Investigate an email and approve its ticket. The response time starts then.</Empty>
         ) : (
           <div className="overflow-x-auto border-t border-line" tabIndex={0} role="region" aria-label="Tickets table">
-            <table className="w-full min-w-[52rem] border-collapse bg-paper text-left">
+            <table className="w-full min-w-[52rem] border-collapse bg-panel text-left">
               <thead>
                 <tr className="border-b border-line text-ink-2">
                   {['Ticket', 'Verdict', 'Severity', 'Subject and sender', 'Opened', 'Respond by'].map((h) => (
@@ -118,8 +119,8 @@ export function Results() {
                         {dateTime(t.sla_due)}
                         <span className={`block ${left.late ? 'font-semibold text-phishing' : 'text-ink-2'}`}>{left.text}</span>
                         <svg viewBox="0 0 100 4" preserveAspectRatio="none" className="mt-1.5 h-1 w-32" aria-hidden="true">
-                          <path d="M0 2h100" stroke="var(--color-night-3)" strokeWidth="4" />
-                          <path d={`M0 2h${used(t.opened_at, t.sla_due, now)}`} stroke={left.late ? 'var(--color-phishing)' : 'var(--color-signal)'} strokeWidth="4" />
+                          <path d="M0 2h100" stroke="var(--color-edge)" strokeWidth="4" />
+                          <path d={`M0 2h${used(t.opened_at, t.sla_due, now)}`} stroke={left.late ? 'var(--color-phishing)' : 'var(--color-lime)'} strokeWidth="4" />
                         </svg>
                       </td>
                     </tr>
@@ -146,14 +147,14 @@ export function Results() {
         ) : (
           <ul className="border-t border-line">
             {drafts.map((d) => (
-              <li key={d.ticket_id} className="border-b border-line bg-paper px-4 py-3">
+              <li key={d.ticket_id} className="border-b border-line bg-panel px-4 py-3">
                 <details>
                   <summary className="flex min-h-11 flex-wrap items-center gap-x-4">
-                    <span className="font-semibold text-postal underline underline-offset-4">{d.subject}</span>
-                    <span className="font-mono text-[0.95rem] text-ink-2">{d.to}</span>
+                    <span className="min-w-0 font-semibold wrap-anywhere text-lime underline underline-offset-4">{plain(d.subject)}</span>
+                    <span className="min-w-0 font-mono text-[0.95rem] wrap-anywhere text-ink-2">{plain(d.to)}</span>
                     <span className="text-ink-2">Draft, not sent</span>
                   </summary>
-                  <p className="mt-2 max-w-[80ch] border-l-4 border-line pl-4 break-words whitespace-pre-wrap">{d.text}</p>
+                  <p className="mt-2 max-w-[80ch] border-l-4 border-line pl-4 wrap-anywhere whitespace-pre-wrap">{plain(d.text)}</p>
                 </details>
               </li>
             ))}
@@ -168,7 +169,7 @@ export function Results() {
           ) : (
             <ul className="border-t border-line">
               {blocklist.map((d) => (
-                <li key={d} className="border-b border-line bg-paper px-4 py-3 font-mono break-all">
+                <li key={d} className="border-b border-line bg-panel px-4 py-3 font-mono break-all">
                   {d}
                 </li>
               ))}
@@ -181,7 +182,7 @@ export function Results() {
             ) : (
               <ul className="border-t border-line">
                 {[...cases].reverse().map((c, i) => (
-                  <li key={i} className="flex flex-wrap justify-between gap-x-4 border-b border-line bg-paper px-4 py-3">
+                  <li key={i} className="flex flex-wrap justify-between gap-x-4 border-b border-line bg-panel px-4 py-3">
                     <span className="font-mono break-all">{c.domain || 'unknown sender'}</span>
                     <VerdictMark verdict={c.verdict} />
                   </li>
@@ -195,7 +196,7 @@ export function Results() {
         {audit.length === 0 ? (
           <Empty title="Nothing has happened yet">Every start, decision and action is written here with its time.</Empty>
         ) : (
-          <ol className="max-h-[28rem] overflow-y-auto border-t border-line bg-paper" tabIndex={0} aria-label="Audit log">
+          <ol className="max-h-[28rem] overflow-y-auto border-t border-line bg-panel" tabIndex={0} aria-label="Audit log">
             {[...audit].reverse().map((a, i) => (
               <li key={i} className="grid gap-x-5 border-b border-line px-4 py-2.5 sm:grid-cols-[8rem_7rem_1fr]">
                 <time dateTime={a.at} className="text-ink-2 tabular-nums">

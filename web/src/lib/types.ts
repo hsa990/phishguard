@@ -196,6 +196,10 @@ export interface Run {
   elapsed: number
   /** Whether the visitor asked to have the sender blocked. */
   blockRequested?: boolean
+  /** What the first checks had found when it began, so the evidence keeps its numbers. */
+  evidence?: Finding[]
+  /** The estimate it began with. What a person approves later raises the live one. */
+  estimate?: Pick<PlanRow, 'score' | 'band' | 'reasons'>
   /** What the run began with. The server refuses a run whose inputs changed. */
   inputs: { name: string; raw: string; tickets: Ticket[]; cases: Case[]; blocklist: string[] }
 }

@@ -307,8 +307,7 @@ class Runner:
             "check_links": lambda: pt.link_findings(self.email),
             "check_identity": lambda: pt.identity_findings(self.email),
         }.get(name)
-        return {"findings": [{"code": f.code, "text": f.text, "level": f.level,
-                              "spots": [list(s) for s in f.spots]} for f in found()]} if found else {}
+        return {"findings": [f.as_dict() for f in found()]} if found else {}
 
     # -- deciding ------------------------------------------------------------
     def _begin_reasoning(self, frame: dict, call: dict) -> None:

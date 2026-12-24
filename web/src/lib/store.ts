@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { addEvent } from './timeline'
-import type { AuditEntry, Case, Draft, Effect, ParsedEmail, PlanRow, Run, Ticket } from './types'
+import type { AuditEntry, Case, Draft, Effect, Finding, ParsedEmail, PlanRow, Run, Ticket } from './types'
 
 const KEY = 'phishguard.v1'
 export const MAX_EMAILS = 40
@@ -39,6 +39,8 @@ export interface Plan {
   status: 'loading' | 'ready' | 'error'
   rows: PlanRow[]
   parsed: Record<string, ParsedEmail>
+  /** What the fixed checks behind the order found in each email. */
+  findings: Record<string, Finding[]>
   message: string
 }
 
@@ -48,6 +50,9 @@ export interface State extends Saved {
   /** Emails that another open tab is investigating now. */
   elsewhere: string[]
 }
+
+/** Nothing has been read yet. After a reset, an old email must not stand in for a new one with its name. */
+const UNREAD: Plan = { status: 'loading', rows: [], parsed: {}, findings: {}, message: '' }
 
 function fresh(epoch = ''): Saved {
   return {
@@ -147,7 +152,7 @@ let base: Saved = readSaved(text, !!locks) ?? fresh()
 
 let state: State = {
   ...base,
-  plan: { status: 'loading', rows: [], parsed: {}, message: '' },
+  plan: UNREAD,
   storageFull: false,
   elsewhere: [],
 }
@@ -179,7 +184,7 @@ function sync(): void {
   if (!theirs) return
   const mine = savedPart(state)
   const merged = mergeSaved(base, mine, theirs, ownRuns)
-  state = { ...state, ...merged }
+  state = { ...state, ...merged, ...(merged === theirs && { plan: UNREAD }) }
   base = theirs
   // Only now: stopping a run saves, and the old records must not be written back over the reset.
   if (merged === theirs) other.reset()
@@ -330,5 +335,5 @@ export function addEmail(raw: string): string {
 }
 
 export function resetDemo(): void {
-  setState(() => fresh(`${Date.now()}.${Math.random()}`), true)
+  setState(() => ({ ...fresh(`${Date.now()}.${Math.random()}`), plan: UNREAD }), true)
 }

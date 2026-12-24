@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ApprovalCard } from '../components/Outcome'
 import { Button, Empty } from '../components/ui'
 import { dateTime, duration } from '../lib/format'
-import { buildView } from '../lib/timeline'
+import { buildView, collectFindings } from '../lib/timeline'
 import type { Recording } from '../lib/types'
 import { Stage } from './Investigate'
 
@@ -37,11 +37,12 @@ export function Recorded() {
 
   const events = useMemo(() => recording?.events.slice(0, shown) ?? [], [recording, shown])
   const view = useMemo(() => buildView(events), [events])
+  const findings = useMemo(() => collectFindings(events), [events])
 
   if (!load || failed)
     return (
       <div className="mx-auto max-w-3xl px-4 py-10">
-        <h1 className="mb-6 text-3xl font-bold">Recorded run</h1>
+        <h1 className="mb-6 text-5xl">Recorded run</h1>
         <Empty title={failed ? 'The recording could not be loaded' : 'No run has been recorded yet'}>
           {failed
             ? 'Reload the page to try again.'
@@ -58,7 +59,7 @@ export function Recorded() {
 
   return (
     <div className="flex flex-col lg:tall:h-[calc(100dvh-3.75rem)]">
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b border-suspicious/60 bg-[#2b2618] px-4 py-2 sm:px-6">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b border-[#6a5540] bg-[#342a1e] px-4 py-2 sm:px-6">
         <p>
           <strong>This is a recording.</strong> Real output from {recording.model} on {dateTime(recording.recorded_at)}. The
           run took {duration(real)}, and long waits are shortened here.
@@ -68,6 +69,10 @@ export function Recorded() {
       <Stage
         email={recording.email}
         name={recording.name}
+        kicker="Recorded run"
+        findings={findings}
+        source="Found by the agent during the recorded run"
+        started
         events={events}
         view={view}
         live={playing && !!next && !asking}
@@ -105,7 +110,7 @@ export function Recorded() {
             )}
           </div>
         }
-        footer={
+        dock={
           asking && (
             <ApprovalCard
               key={pending.key}

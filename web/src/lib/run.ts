@@ -12,7 +12,7 @@ import {
   setState,
   settleRuns,
 } from './store'
-import type { ParsedEmail, PlanRow, Run, RunError, StreamEvent } from './types'
+import type { Finding, ParsedEmail, PlanRow, Run, RunError, StreamEvent } from './types'
 
 /** Runs live here, not in a component, so moving between screens never stops one. */
 interface Job {
@@ -45,9 +45,13 @@ export async function refreshPlan(): Promise<void> {
   const ticket = ++planTicket
   setState((s) => ({ plan: { ...s.plan, status: s.plan.status === 'ready' ? 'ready' : 'loading' } }))
   try {
-    const reply = await postJson<{ plan: PlanRow[]; emails: Record<string, ParsedEmail> }>('plan', planBody(getState()))
+    const reply = await postJson<{
+      plan: PlanRow[]
+      emails: Record<string, ParsedEmail>
+      findings?: Record<string, Finding[]>
+    }>('plan', planBody(getState()))
     if (ticket !== planTicket) return
-    setState(() => ({ plan: { status: 'ready', rows: reply.plan, parsed: reply.emails, message: '' } }))
+    setState(() => ({ plan: { status: 'ready', rows: reply.plan, parsed: reply.emails, findings: reply.findings ?? {}, message: '' } }))
   } catch (e) {
     if (ticket !== planTicket) return
     const message = e instanceof ApiError ? e.message : 'The inbox could not be sorted.'
@@ -197,6 +201,7 @@ export async function startRun(email: string, blockRequested: boolean): Promise<
   await work(email, 'start', () => {
     if (!getState().emails[email]) return null // a reset in another tab took it away
     setState((s) => {
+      const row = s.plan.rows.find((r) => r.name === email)
       const run: Run = {
         email,
         status: 'running',
@@ -207,6 +212,8 @@ export async function startRun(email: string, blockRequested: boolean): Promise<
         startedAt: new Date().toISOString(),
         elapsed: 0,
         blockRequested,
+        evidence: s.plan.findings[email],
+        estimate: row && { score: row.score, band: row.band, reasons: row.reasons },
         inputs: {
           name: email,
           raw: s.emails[email].raw,

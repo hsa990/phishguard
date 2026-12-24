@@ -74,6 +74,10 @@ class Finding:
     points: tuple[tuple[str, int], ...] = ()  # (reason shown in the plan, weight)
     spots: tuple[tuple[str, str], ...] = ()   # (part of the email, exact text) for the page to mark
 
+    def as_dict(self) -> dict:
+        """What the page is sent, so it can label the strength and mark the text."""
+        return {"code": self.code, "text": self.text, "level": self.level, "spots": [list(s) for s in self.spots]}
+
 
 def quoted(value: str, limit: int = 120) -> str:
     """An untrusted value, quoted and escaped so it reads as data on one line."""

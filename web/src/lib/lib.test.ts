@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { defang, ticketsToCsv, timeLeft } from './format'
 import { applyEffect, readSaved, type Saved } from './store'
 import recording from '../../recorded/009.json'
-import { addEvent, buildView, markText, stages } from './timeline'
+import { addEvent, buildView, stages } from './timeline'
 import type { Effect, RunEvent, Ticket } from './types'
 
 const ticket: Ticket = {
@@ -94,31 +94,6 @@ describe('timeline', () => {
 })
 
 describe('text helpers', () => {
-  it('marks words without losing or changing any text', () => {
-    const text = 'Pay TODAY, today. <b>x</b>'
-    const pieces = markText(text, [
-      { find: 'today', level: 'strong', why: 'w' },
-      { find: 'day', level: 'weak', why: 'w' },
-      { find: '', level: 'weak', why: 'w' },
-    ])
-    expect(pieces.map((p) => p.text).join('')).toBe(text)
-    expect(pieces.filter((p) => p.level).map((p) => p.text)).toEqual(['TODAY', 'today'])
-  })
-  it('marks a phrase that was wrapped onto two lines', () => {
-    const pieces = markText('complete the wire\n  transfer now, don\u2019t tell (x)', [
-      { find: 'wire transfer', level: 'strong', why: 'w' },
-      { find: "don't tell", level: 'strong', why: 'w' },
-      { find: '(x)', level: 'weak', why: 'w' },
-    ])
-    expect(pieces.filter((p) => p.level).map((p) => p.text)).toEqual(['wire\n  transfer', 'don\u2019t tell', '(x)'])
-  })
-  it('marks only what the checks matched', () => {
-    const words = (find: string) => ({ find, level: 'weak' as const, why: 'w', words: true })
-    const text = 'Your OTP, footprint, hotpots, embankment, bank, insurgent, Urgent, mypassword. \u0130stanbul bank [a-b/c]'
-    const marked = markText(text, [words('otp'), words('bank'), words('urgent'), words('password'), { find: '[a-b/c]', level: 'info', why: 'w' }])
-    expect(marked.filter((p) => p.level).map((p) => p.text)).toEqual(['OTP', 'bank', 'Urgent', 'password', 'bank', '[a-b/c]'])
-    expect(marked.map((p) => p.text).join('')).toBe(text)
-  })
   it('makes links safe to read', () => {
     expect(defang('https://evil.com/a')).toBe('hxxps://evil[.]com/a')
   })

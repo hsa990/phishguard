@@ -46,9 +46,9 @@ const STEPS: { title: string; module?: string; by: 'code' | 'model' | 'person'; 
 ]
 
 const BY = {
-  code: { label: 'Fixed code', className: 'border-chalk-2 bg-paper' },
-  model: { label: 'The model', className: 'border-signal bg-[#1d3557] rounded-full' },
-  person: { label: 'You', className: 'border-chalk bg-chalk text-night' },
+  code: { label: 'Fixed code', className: 'border-ink-2 bg-panel' },
+  model: { label: 'The model', className: 'border-lime bg-chosen rounded-full' },
+  person: { label: 'You', className: 'border-[#c7c1b0] bg-ink text-desk' },
 }
 const LANES = ['code', 'model', 'person'] as const
 
@@ -66,7 +66,7 @@ function Flow() {
     <div aria-hidden="true" className="mt-10 hidden grid-cols-[6.5rem_1fr] border-y border-line bg-desk-2 lg:grid">
       <div className="grid grid-rows-[repeat(3,7rem)]">
         {LANES.map((lane) => (
-          <p key={lane} className="display flex items-center border-t border-line pl-4 font-semibold first:border-transparent">
+          <p key={lane} className="flex items-center border-t border-line pl-4 font-semibold first:border-transparent">
             {BY[lane].label}
           </p>
         ))}
@@ -76,7 +76,7 @@ function Flow() {
           <span key={lane} className="absolute inset-x-0 border-t border-line" style={{ top: `${((i + 1) / 3) * 100}%` }} />
         ))}
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="flow absolute inset-0 size-full">
-          <path d={path} fill="none" stroke="var(--color-signal)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+          <path d={path} fill="none" stroke="var(--color-lime)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
         </svg>
         {STEPS.map((s, i) => (
           <div
@@ -104,9 +104,9 @@ function Row({ title, children }: { title: string; children: ReactNode }) {
 
 export function How() {
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
-      <h1 className="text-3xl font-bold sm:text-4xl">How PhishGuard reaches a verdict</h1>
-      <p className="mt-2 max-w-[65ch] text-ink-2">
+    <div className="mx-auto w-full max-w-[84rem] px-4 py-8 sm:px-8 sm:py-10">
+      <h1 className="text-5xl sm:text-6xl">How PhishGuard reaches a verdict</h1>
+      <p className="mt-4 max-w-[65ch] text-ink-2">
         Fixed code gathers the facts, a language model weighs them, and a person decides what happens. Built on the TinyAgent
         framework for CPIS 490, Agentic AI.
       </p>
@@ -117,7 +117,7 @@ export function How() {
         {STEPS.map((s, i) => (
           <li
             key={s.title}
-            className="relative grid grid-cols-[3rem_1fr] gap-x-4 pb-8 before:absolute before:top-12 before:bottom-0 before:left-[1.45rem] before:w-0.5 before:bg-night-3 last:pb-0 last:before:hidden sm:gap-x-6"
+            className="relative grid grid-cols-[3rem_1fr] gap-x-4 pb-8 before:absolute before:top-12 before:bottom-0 before:left-[1.45rem] before:w-0.5 before:bg-edge last:pb-0 last:before:hidden sm:gap-x-6"
           >
             <span
               className={`grid size-12 place-items-center border-2 text-xl font-bold ${BY[s.by].className}`}
@@ -138,7 +138,7 @@ export function How() {
         ))}
       </ol>
 
-      <h2 className="mt-14 display mb-3 text-2xl font-bold">What keeps it honest</h2>
+      <h2 className="display mt-14 mb-4 text-4xl">What keeps it honest</h2>
       <Row title="An email cannot give orders">
         Email text is fenced off and labelled as evidence every time the model sees it. The rule check never sees it at all.
         Sample 010 is an email that tries to take over the agent.
@@ -154,7 +154,7 @@ export function How() {
         Quarantine, tickets, drafts and blocks are records in this browser. No email is ever sent.
       </Row>
 
-      <h2 className="mt-14 display mb-3 text-2xl font-bold">What it cannot do</h2>
+      <h2 className="display mt-14 mb-4 text-4xl">What it cannot do</h2>
       <Row title="It can be wrong">
         A small model makes mistakes, and the fixed checks only know the patterns they were given. That is why a person has the
         last word.

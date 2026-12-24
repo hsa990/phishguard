@@ -3,45 +3,50 @@
 @theme {
   --font-sans: 'Atkinson Hyperlegible Next Variable', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Atkinson Hyperlegible Mono Variable', ui-monospace, Consolas, monospace;
-  --font-display: 'Saira Variable', 'Atkinson Hyperlegible Next Variable', ui-sans-serif, sans-serif;
+  --font-display: Georgia, 'Noto Serif', 'Times New Roman', serif;
 
-  /* The instrument: every surface is dark. Only the email is lit, see .sheet below. */
-  --color-ink: #ecf2fb;
-  --color-ink-2: #a9b9d2;
-  --color-desk: #111c2f;
-  --color-desk-2: #0b1424;
-  --color-line: #2c3e5d;
-  --color-paper: #192740;
-  --color-postal: #a6cbff;
-  --color-postal-2: #d3e5ff;
+  /* The desk is graphite-olive. Only the message is paper, see .sheet below. */
+  --color-ink: #f1eee2;
+  --color-ink-2: #bec8b5;
+  --color-desk: #151913;
+  --color-desk-2: #131611;
+  --color-panel: #1e241a;
+  --color-line: #464f40;
+  /* Edges of things that can be used, which need more contrast than a rule. */
+  --color-edge: #6f7d62;
+  /* Selection and the main action, and nothing else. */
+  --color-lime: #d5f560;
+  --color-lime-2: #e6faa2;
+  --color-lime-ink: #252d10;
+  --color-chosen: #2d371e;
 
   /* Verdicts. Always shown with a shape and a word as well. */
-  --color-phishing: #ff9d92;
-  --color-suspicious: #f3c26b;
-  --color-legitimate: #84d9b1;
-
-  /* The agent's panel. */
-  --color-night: #111c2f;
-  --color-night-2: #192740;
-  --color-night-3: #324666;
-  --color-chalk: #ecf2fb;
-  --color-chalk-2: #a9b9d2;
-  --color-signal: #8dbcff;
-  --color-senior: #d5b3f5;
+  --color-phishing: #ffb3a0;
+  --color-suspicious: #f6d48b;
+  --color-legitimate: #a9dcb3;
+  --color-senior: #b9cdf0;
 
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* Tall enough for the agent's panel to scroll by itself. On short or zoomed-in screens the page scrolls instead. */
-@custom-variant tall (@media (min-height: 40rem));
+@custom-variant tall (@media (min-height: 46rem));
+/* Tall enough to keep the start or the approval card in reach without hiding what it is about. */
+@custom-variant room (@media (min-height: 36rem));
 
 @layer base {
   html {
-    --hole: var(--color-night);
+    --hole: var(--color-desk);
     color-scheme: dark;
     color: var(--color-ink);
     background: var(--color-desk);
     scrollbar-gutter: stable;
+  }
+  /* Tabbing through the page never leaves the focus under the pinned bars. */
+  @media (min-height: 36rem) {
+    html {
+      scroll-padding-block: 4.5rem 6rem;
+    }
   }
   body {
     font-family: var(--font-sans);
@@ -57,8 +62,9 @@
   h1,
   .display {
     font-family: var(--font-display);
-    font-stretch: 114%;
-    letter-spacing: -0.01em;
+    font-weight: 400;
+    letter-spacing: -0.045em;
+    line-height: 1.02;
   }
   button,
   summary,
@@ -69,15 +75,11 @@
     cursor: not-allowed;
   }
   :focus-visible {
-    outline: 3px solid var(--color-signal);
-    outline-offset: 2px;
-    border-radius: 3px;
-  }
-  .night {
-    scrollbar-color: var(--color-night-3) transparent;
+    outline: 2px solid var(--color-lime);
+    outline-offset: 3px;
   }
   main {
-    scrollbar-color: var(--color-night-3) transparent;
+    scrollbar-color: var(--color-edge) transparent;
   }
   summary::-webkit-details-marker {
     display: none;
@@ -86,37 +88,77 @@
     list-style: none;
   }
   dialog::backdrop {
-    background: rgb(6 11 21 / 0.75);
+    background: rgb(10 12 9 / 0.78);
   }
 }
 
 @layer components {
-  /* The email under examination: the one lit thing on the page. The light colours apply only inside it. */
+  /* Fine rules behind everything, as on ledger paper. */
+  .ruled {
+    background: linear-gradient(90deg, #353d2d52 1px, transparent 1px) 0 0 / 32px 32px;
+  }
+
+  .kicker {
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    letter-spacing: 0.04em;
+    color: var(--color-ink-2);
+  }
+
+  /* The message under examination: the one sheet of paper on the desk. The light colours apply only inside it. */
   .sheet {
-    --hole: #fff;
-    --color-ink: #14213a;
-    --color-ink-2: #46536d;
-    --color-line: #c1cbd8;
-    --color-paper: #fff;
-    --color-desk: #e6ebf1;
-    --color-postal: #1f4b99;
-    --color-phishing: #b0261d;
-    --color-suspicious: #865400;
-    --color-legitimate: #17694a;
+    --hole: #f1eee2;
+    --color-ink: #23261b;
+    --color-ink-2: #50573f;
+    --color-line: #c6c0ad;
+    --color-edge: #81866d;
+    --color-panel: #eae5d6;
+    --color-desk: #eae5d6;
+    --color-lime: #4a5d0c;
+    --color-lime-2: #33420a;
+    --color-phishing: #a02d1b;
+    --color-suspicious: #7a5000;
+    --color-legitimate: #1f6440;
     color-scheme: light;
     position: relative;
     isolation: isolate;
     color: var(--color-ink);
-    background: #fff;
-    box-shadow: 0 0 90px -18px rgb(166 203 255 / 0.38);
+    background: #f1eee2;
+    box-shadow:
+      5px 5px #151913,
+      6px 6px #575d50;
     view-transition-name: sheet;
   }
-  .sheet :focus-visible {
-    outline-color: #1f4b99;
-  }
-  .sheet h1 {
-    font-family: var(--font-sans);
+
+  /* A numbered marker. The same number stands in the message and in the evidence index. */
+  .pin {
+    display: inline-grid;
+    place-items: center;
+    position: relative;
+    min-width: 1.75rem;
+    height: 1.5rem;
+    margin-inline: 0.3rem 0.1rem;
+    padding-inline: 0.2rem;
+    vertical-align: middle;
+    border: 1px solid #81866d;
+    background: #dedccb;
+    color: #333b20;
+    font: 600 0.8rem/1 var(--font-mono);
     letter-spacing: 0;
+  }
+  /* A finger needs more room than the marker takes. */
+  .pin::after {
+    content: '';
+    position: absolute;
+    inset: -0.35rem -0.2rem;
+  }
+  .pin:hover {
+    border-color: #4a5d0c;
+  }
+  .pin[aria-pressed='true'] {
+    background: #d5f560;
+    border-color: #4a5d0c;
+    color: #252d10;
   }
 
   /* Passes over the email only while the agent is working on it. */
@@ -131,7 +173,7 @@
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(transparent 72%, #cfe1fb 99.6%, #5b8fdc 99.6%);
+    background: linear-gradient(transparent 72%, #dff489 99.6%, #8ca62b 99.6%);
     animation: beam 3.2s linear infinite;
   }
 
@@ -150,41 +192,45 @@
   .spot {
     color: inherit;
     background-color: transparent;
-    background-repeat: no-repeat;
-    background-size: 100% 100%;
-    padding: 0.05em 0.12em;
-    margin: 0 -0.12em;
     text-decoration-line: underline;
     text-decoration-thickness: 2px;
-    text-underline-offset: 0.2em;
+    text-underline-offset: 0.22em;
     box-decoration-break: clone;
     -webkit-box-decoration-break: clone;
-    animation: mark 300ms var(--ease-out) backwards;
+    transition: background-color 150ms var(--ease-out);
   }
   .spot-strong {
-    background-image: linear-gradient(#fbdcd8, #fbdcd8);
     text-decoration-color: var(--color-phishing);
   }
   .spot-weak {
-    background-image: linear-gradient(#fbecc9, #fbecc9);
     text-decoration-color: var(--color-suspicious);
     text-decoration-style: dashed;
   }
   .spot-info {
-    background-image: linear-gradient(#dde7f7, #dde7f7);
-    text-decoration-color: var(--color-postal);
+    text-decoration-color: var(--color-ink-2);
     text-decoration-style: dotted;
   }
-
-  /* The verdict lands on the email as a postal cancellation. */
-  .cancel-ring {
-    animation: press 300ms var(--ease-out) backwards;
-    transform-box: fill-box;
-    transform-origin: center;
+  /* The selected evidence, wherever it stands. */
+  .spot-on {
+    color: #1c2405;
+    background-color: #d9f36c;
+    box-shadow: 0 0.16em 0 #4a5d0c;
+    text-decoration-line: none;
   }
-  .cancel-wave {
-    stroke-dasharray: 1;
-    animation: draw 700ms var(--ease-out) backwards;
+  .digit {
+    font-weight: 800;
+  }
+  .spot-on .digit {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.12em;
+  }
+
+  /* The verdict lands on the message as a rubber stamp. */
+  .stamp {
+    border: 3px double currentColor;
+    transform: rotate(-3deg);
+    animation: press 300ms var(--ease-out) backwards;
   }
 
   .enter {
@@ -222,21 +268,10 @@
     clip-path: inset(0);
   }
 }
-@keyframes mark {
-  from {
-    background-size: 0% 100%;
-    text-decoration-color: transparent;
-  }
-}
 @keyframes press {
   from {
     opacity: 0;
-    transform: scale(1.5);
-  }
-}
-@keyframes draw {
-  from {
-    stroke-dashoffset: 1;
+    transform: rotate(-3deg) scale(1.4);
   }
 }
 @keyframes enter {
@@ -275,6 +310,20 @@
 }
 ::view-transition-group(nav-mark) {
   z-index: 3;
+}
+
+/* With forced colours, backgrounds go. What is selected is said with the system's own colours. */
+@media (forced-colors: active) {
+  [aria-pressed='true'],
+  [aria-selected='true'],
+  .spot-on {
+    forced-color-adjust: none;
+    color: HighlightText !important;
+    background: Highlight !important;
+  }
+  :is([aria-pressed='true'], [aria-selected='true']) * {
+    color: inherit !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

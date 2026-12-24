@@ -201,56 +201,13 @@ export function buildView(events: RunEvent[]): View {
   return view
 }
 
-/** Every finding so far, strongest first, for marking the email. */
+/** Every finding so far, in the order the checks reported them. A number once given never changes. */
 export function collectFindings(events: RunEvent[]): Finding[] {
   const seen = new Map<string, Finding>()
   for (const e of events) {
     if (e.kind === 'tool_result') for (const f of e.findings ?? []) seen.set(f.code + f.text, f)
   }
-  const rank = { strong: 0, weak: 1, info: 2, safe: 3 }
-  return [...seen.values()].sort((a, b) => rank[a.level] - rank[b.level])
-}
-
-export interface Piece {
-  text: string
-  level?: 'strong' | 'weak' | 'info'
-  why?: string
-}
-
-/** Splits a piece of email text at the words the findings point to. Text in, text out, never markup. */
-/** The checks find these inside longer words too, such as "mypassword". */
-const ANYWHERE = new Set(['password', 'credential', 'card number'])
-
-/** Marks what the checks found. With `words`, a mark must start where a word starts, as it does in the checks. */
-export function markText(
-  text: string,
-  spots: { find: string; level: 'strong' | 'weak' | 'info'; why: string; words?: boolean }[],
-): Piece[] {
-  const taken: { from: number; to: number; level: 'strong' | 'weak' | 'info'; why: string }[] = []
-  for (const spot of spots) {
-    // The checks read wrapped lines as one, and curly apostrophes as straight ones.
-    const parts = spot.find.trim().split(/\s+/)
-    if (!parts[0]) continue
-    const phrase = parts.map((w) => w.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&').replaceAll("'", "['\u2019]")).join('\\s+')
-    const find = spot.find.toLowerCase()
-    const start = spot.words && !ANYWHERE.has(find) ? '(?<![\\p{L}\\p{N}_])' : ''
-    const end = spot.words && find === 'otp' ? '(?![\\p{L}\\p{N}_])' : ''
-    for (const found of text.matchAll(new RegExp(start + phrase + end, 'giu'))) {
-      const from = found.index
-      const to = from + found[0].length
-      if (!taken.some((t) => from < t.to && to > t.from)) taken.push({ from, to, level: spot.level, why: spot.why })
-    }
-  }
-  taken.sort((a, b) => a.from - b.from)
-  const pieces: Piece[] = []
-  let at = 0
-  for (const t of taken) {
-    if (t.from > at) pieces.push({ text: text.slice(at, t.from) })
-    pieces.push({ text: text.slice(t.from, t.to), level: t.level, why: t.why })
-    at = t.to
-  }
-  if (at < text.length) pieces.push({ text: text.slice(at) })
-  return pieces
+  return [...seen.values()]
 }
 
 export interface Stage {

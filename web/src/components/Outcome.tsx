@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { plain } from '../lib/evidence'
 import { ACTION } from '../lib/format'
 import type { Finish } from '../lib/timeline'
 import type { Args, Decision } from '../lib/types'
@@ -46,23 +47,24 @@ export function ApprovalCard({ name, args, warnings, busy, recorded, onAnswer }:
       ref={box}
       tabIndex={-1}
       aria-labelledby="approval-title"
-      className="enter border-t-2 border-signal bg-night-2 px-5 py-4 outline-none sm:px-7"
+      className="enter border-t-2 border-lime bg-panel px-5 py-4 outline-none sm:px-7"
     >
-      <h2 id="approval-title" className="display text-xl font-bold">
+      <p className="kicker text-lime">Proposed action</p>
+      <h2 id="approval-title" tabIndex={-1} className="outline-none mt-0.5 text-xl font-bold tracking-tight">
         {words.ask}
       </h2>
-      <p className="mt-0.5 text-chalk-2">{words.effect(args)}</p>
+      <p className="mt-0.5 text-ink-2 wrap-anywhere">{plain(words.effect(args))}</p>
       <dl className="mt-3 grid max-h-36 grid-cols-[auto_1fr] gap-x-4 gap-y-1 overflow-auto">
         {Object.entries(args).map(([key, value]) => (
           <div key={key} className="contents">
-            <dt className="text-chalk-2">{ARG_LABEL[key] ?? key}</dt>
-            <dd className="min-w-0 break-words">{value}</dd>
+            <dt className="text-ink-2">{ARG_LABEL[key] ?? key}</dt>
+            <dd className="min-w-0 wrap-anywhere">{plain(String(value))}</dd>
           </div>
         ))}
       </dl>
       {warnings.map((w) => (
-        <p key={w} className="mt-3 border-l-4 border-suspicious pl-3 font-semibold text-suspicious">
-          Check this first: {w}
+        <p key={w} className="mt-3 border-l-4 border-suspicious pl-3 font-semibold wrap-anywhere text-suspicious">
+          Check this first: {plain(w)}
         </p>
       ))}
       {recorded ? (
@@ -96,13 +98,13 @@ export function VerdictPanel({ finish, decision }: { finish: Finish; decision: D
     .map((s) => s.trim())
     .filter(Boolean)
   return (
-    <section aria-labelledby="verdict-title" className={`enter mb-6 border-l-[6px] bg-night-2 p-5 sm:p-6 ${decision?.verdict ? EDGE[decision.verdict] : 'border-chalk-2'}`}>
+    <section aria-labelledby="verdict-title" className={`enter mb-6 border-l-[6px] bg-panel p-5 sm:p-6 ${decision?.verdict ? EDGE[decision.verdict] : 'border-ink-2'}`}>
       <h2 id="verdict-title" tabIndex={-1} className="text-ink-2 outline-none">
         {TITLE[finish.outcome]}
       </h2>
       {decision?.verdict ? (
         <>
-          <p className="display mt-1 text-4xl font-bold sm:text-5xl">
+          <p className="display mt-1 text-4xl sm:text-5xl">
             <VerdictMark verdict={decision.verdict} />
           </p>
           <p className="mt-2">

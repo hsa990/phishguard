@@ -1,9 +1,13 @@
+import { plain } from './evidence'
 import type { Args, Ticket } from './types'
 
 /** Shows an address without leaving anything that can be clicked or auto-linked. */
 export function defang(link: string): string {
   return link.replace(/^http/i, 'hxxp').replaceAll('.', '[.]')
 }
+
+/** Starts a finding like a sentence. A link quoted from the email is made safe to read. */
+export const sentence = (text: string): string => plain(text.charAt(0).toUpperCase() + text.slice(1))
 
 export function dateTime(iso: string): string {
   const d = new Date(iso)

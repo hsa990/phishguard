@@ -1,10 +1,17 @@
-import { useId, useState } from 'react'
-import { safeLinks } from '../components/EmailPaper'
-import { Button, Empty, Notice, PriorityMark, VerdictMark } from '../components/ui'
+import { useEffect, useId, useMemo, useState } from 'react'
+import { flushSync } from 'react-dom'
+import { Marked } from '../components/Marked'
+import { BAND, Button, Empty, GoLink, Notice, PriorityMark, VerdictMark } from '../components/ui'
+import { buildEvidence, plain, two } from '../lib/evidence'
 import { reasonsInWords } from '../lib/format'
+import { useMedia } from '../lib/media'
+import { queueHash, readQueue, rememberQueue, replaceRoute, type Show } from '../lib/route'
 import { hasRoomFor, refreshPlan } from '../lib/run'
 import { addEmail, MAX_EMAIL_BYTES, MAX_EMAILS, useStore } from '../lib/store'
-import type { ParsedEmail, PlanRow, Run } from '../lib/types'
+import type { Band, Finding, ParsedEmail, PlanRow, Run } from '../lib/types'
+
+const COLUMNS =
+  'grid grid-cols-[minmax(0,1fr)_3rem] items-center gap-x-3 px-3 sm:grid-cols-[7.6rem_minmax(0,1fr)_9.5rem_3.2rem] sm:px-4'
 
 function lastVerdict(run: Run | undefined) {
   const end = run?.events.at(-1)
@@ -12,10 +19,10 @@ function lastVerdict(run: Run | undefined) {
 }
 
 function Status({ run, elsewhere }: { run: Run | undefined; elsewhere: boolean }) {
-  if (elsewhere) return <span className="font-semibold text-postal">Running in another tab</span>
-  if (!run) return <span className="text-ink-2">Not investigated</span>
-  if (run.status === 'running') return <span className="font-semibold text-postal">Investigating now</span>
-  if (run.status === 'waiting') return <span className="font-semibold text-postal">Needs your decision</span>
+  if (elsewhere) return <span className="font-semibold text-lime">Running in another tab</span>
+  if (!run) return <span className="text-ink-2">No verdict yet</span>
+  if (run.status === 'running') return <span className="font-semibold text-lime">Investigating now</span>
+  if (run.status === 'waiting') return <span className="font-semibold text-lime">Needs your decision</span>
   if (run.status === 'paused') return <span className="font-semibold">Paused</span>
   const decision = lastVerdict(run)
   return <VerdictMark verdict={decision?.verdict ?? null}>{decision?.verdict ?? 'No verdict reached'}</VerdictMark>
@@ -43,7 +50,7 @@ function AddEmail({ onDone }: { onDone: () => void }) {
 
   return (
     <form
-      className="enter mt-6 grid gap-4 rounded-lg border border-night-3 bg-paper p-5"
+      className="enter mt-6 grid gap-4 border border-edge bg-panel p-5"
       onSubmit={(e) => {
         e.preventDefault()
         add(text)
@@ -62,7 +69,7 @@ function AddEmail({ onDone }: { onDone: () => void }) {
           type="file"
           accept=".eml,message/rfc822,text/plain"
           aria-describedby={`${id}-privacy`}
-          className="mt-1 block w-full max-w-md rounded-md border border-ink-2 bg-desk-2 p-2 file:mr-3 file:rounded file:border-0 file:bg-night-3 file:text-ink file:px-3 file:py-1.5 file:font-semibold"
+          className="mt-1 block w-full max-w-md border border-edge bg-desk-2 p-2 file:mr-3 file:border-0 file:bg-chosen file:text-ink file:px-3 file:py-1.5 file:font-semibold"
           onChange={async (e) => {
             const file = e.target.files?.[0]
             if (!file) return
@@ -85,7 +92,7 @@ function AddEmail({ onDone }: { onDone: () => void }) {
           aria-describedby={problem ? `${id}-problem` : `${id}-privacy`}
           aria-invalid={!!problem}
           spellCheck={false}
-          className="mt-1 block w-full rounded-md border border-ink-2 bg-desk-2 p-3 font-mono text-[0.95rem]"
+          className="mt-1 block w-full border border-edge bg-desk-2 p-3 font-mono text-[0.95rem]"
         />
       </div>
       {problem && (
@@ -103,182 +110,261 @@ function AddEmail({ onDone }: { onDone: () => void }) {
   )
 }
 
-/** The email under the pointer, lit up beside the list. It turns into the full email when it is opened. */
-function Preview({ row, email }: { row: Partial<PlanRow> & { name: string }; email: ParsedEmail }) {
-  const reasons = reasonsInWords(row.reasons ?? [])
+type Row = Partial<PlanRow> & { name: string }
+
+const SHOW: [Show, string, Band | null][] = [
+  ['all', 'All', null],
+  ['first', BAND.high, 'high'],
+  ['soon', BAND.medium, 'medium'],
+  ['wait', BAND.low, 'low'],
+]
+
+const NONE: Finding[] = []
+
+/** The selected report on paper: what it is, why it was flagged, and the way in. */
+function Preview({ row, email, run, elsewhere }: { row: Row; email: ParsedEmail; run: Run | undefined; elsewhere: boolean }) {
+  const findings = useStore((s) => s.plan.findings[row.name]) ?? NONE
+  const evidence = useMemo(() => buildEvidence(email, findings), [email, findings])
+  const { exhibits } = evidence
+  const reasons = exhibits.length ? [] : reasonsInWords(row.reasons ?? [])
   return (
-    <section aria-label="Preview" className="sticky top-8 hidden xl:block">
-      <div className="sheet rounded-sm">
-        <div className="border-b border-line px-6 py-5">
-          <h2 className="line-clamp-2 text-xl font-bold break-words">{email.subject || 'No subject'}</h2>
-          <p className="mt-1 truncate font-mono text-[0.95rem] text-ink-2">{email.address || 'No readable sender'}</p>
-        </div>
-        <p className="h-52 overflow-hidden mask-b-from-40% px-6 pt-4 break-words whitespace-pre-wrap">
-          {safeLinks(email.body.slice(0, 900)) || 'This email has no readable text.'}
+    <section aria-labelledby="preview-subject" className="min-w-0 lg:sticky lg:top-6">
+      <div className="sheet">
+        <p className="kicker flex justify-between gap-4 border-b border-line bg-panel px-4 py-2 sm:px-5">
+          <span>Selected report</span>
+          <span className="break-all">{row.name}</span>
         </p>
-      </div>
-      {reasons.length > 0 && (
-        <div className="mt-6">
-          <h3 className="font-semibold">What the quick estimate saw</h3>
-          <ul className="mt-1 list-disc pl-5 text-ink-2">
-            {reasons.slice(0, 5).map((r) => (
-              <li key={r}>{r}</li>
-            ))}
-            {reasons.length > 5 && <li>{reasons.length - 5} more</li>}
-          </ul>
+        <div className="px-4 pt-4 pb-5 sm:px-5">
+          <h2 id="preview-subject" tabIndex={-1} className="display line-clamp-4 text-[1.75rem] break-words outline-none sm:text-4xl">
+            {plain(email.subject) || 'No subject'}
+          </h2>
+          <p className="mt-3 border-b border-line pb-3 font-mono text-[0.95rem] wrap-anywhere">
+            <span className="text-ink-2">From </span>
+            {email.address ? <Marked part="from" evidence={evidence} /> : 'No readable sender'}
+          </p>
+          <h3 className="mt-3 font-bold">{exhibits.length || reasons.length ? 'Why it was flagged' : 'Nothing was flagged'}</h3>
+          {exhibits.length > 0 ? (
+            <>
+              <ol className="mt-2 grid gap-1.5">
+                {exhibits.slice(0, 5).map((e) => (
+                  <li key={e.key} className="flex items-baseline gap-2.5">
+                    <span className="border border-[#929f67] bg-[#dfe8b8] px-1.5 font-mono text-sm text-[#3a471a]">{two(e.n)}</span>
+                    {e.title}
+                  </li>
+                ))}
+              </ol>
+              {exhibits.length > 5 && <p className="mt-2 text-ink-2">{exhibits.length - 5} more in the case</p>}
+            </>
+          ) : reasons.length > 0 ? (
+            <ul className="mt-2 list-disc pl-5">
+              {reasons.map((r) => (
+                <li key={r}>{r}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-1 max-w-[44ch]">
+              The fixed checks found no signs. That is not proof that the email is safe, so it still needs a look.
+            </p>
+          )}
         </div>
-      )}
+      </div>
+      <div className="relative flex flex-wrap items-center justify-between gap-3 border border-line bg-[#20281b] px-4 py-3 shadow-[5px_5px_#151913,6px_6px_#575d50] sm:px-5">
+        <p>
+          <Status run={run} elsewhere={elsewhere} />
+        </p>
+        <GoLink href={`#/email/${row.name}`}>{run ? 'Open case' : 'Open investigation'}</GoLink>
+      </div>
     </section>
   )
 }
 
-/** The estimate's points, drawn to the scale of the riskiest email. */
-function Score({ score, max }: { score: number; max: number }) {
-  return (
-    <span className="mt-1.5 flex items-center gap-2 text-sm text-ink-2">
-      <svg viewBox="0 0 100 4" preserveAspectRatio="none" className="h-1 w-12 shrink-0" aria-hidden="true">
-        <path d="M0 2h100" stroke="var(--color-night-3)" strokeWidth="4" />
-        <path d={`M0 2h${max ? (score / max) * 100 : 0}`} stroke="currentColor" strokeWidth="4" />
-      </svg>
-      <span className="whitespace-nowrap tabular-nums">
-        {score} <span className="sr-only">risk </span>
-        {score === 1 ? 'point' : 'points'}
-      </span>
-    </span>
-  )
-}
-
-export function Inbox() {
+export function Inbox({ query }: { query: URLSearchParams }) {
   const plan = useStore((s) => s.plan)
   const emails = useStore((s) => s.emails)
   const runs = useStore((s) => s.runs)
   const elsewhere = useStore((s) => s.elsewhere)
   const [adding, setAdding] = useState(false)
-  const [looking, setLooking] = useState('')
+  const wide = useMedia('(min-width: 64rem)')
+  const { show, at } = readQueue(query)
+  useEffect(() => rememberQueue(queueHash(show, at)), [show, at])
 
   const known = plan.rows.length > 0 || plan.status === 'ready'
   const sorted = new Set(plan.rows.map((r) => r.name))
-  const waiting: (Partial<PlanRow> & { name: string })[] = [
+  const waiting: Row[] = [
     ...plan.rows,
     ...Object.keys(emails)
       .filter((name) => !sorted.has(name))
       .map((name) => ({ name })),
   ].filter((r) => emails[r.name]?.folder === 'inbox')
   const next = waiting.find((r) => runs[r.name]?.status !== 'finished') ?? waiting[0]
-  // Only an email that has been read can be shown, so pointing at another keeps the layout still.
-  const read = waiting.filter((r) => plan.parsed[r.name])
-  const shown = read.find((r) => r.name === looking) ?? read.find((r) => r.name === next?.name) ?? read[0]
-  const lit = shown && (plan.parsed[shown.name] as ParsedEmail | undefined)
-  const max = Math.max(0, ...waiting.map((r) => r.score ?? 0))
   const moved = Object.values(emails).filter((m) => m.folder !== 'inbox').length
 
+  const inGroup = (band: Band | null) => (band ? waiting.filter((r) => r.band === band) : waiting)
+  const rows = inGroup(SHOW.find(([key]) => key === show)![2])
+  // The selection always stands in the list being shown. When a filter hides it, the first row takes over.
+  const chosen = rows.find((r) => r.name === at) ?? rows.find((r) => r.name === next?.name) ?? rows[0]
+  const email = chosen && (plan.parsed[chosen.name] as ParsedEmail | undefined)
+
+  function select(name: string) {
+    flushSync(() => replaceRoute(queueHash(show, name)))
+    // Below the large layout the report stands above the list, so the reader is taken to it.
+    if (wide) return
+    const title = document.getElementById('preview-subject')
+    title?.focus({ preventScroll: true })
+    title?.closest('section')?.scrollIntoView({ block: 'start' })
+  }
+
+  // On small screens the report comes first, for the eye and for the keyboard alike.
+  const list = (
+    <div className="min-w-0 border border-line bg-panel">
+                <div role="group" aria-label="Show by priority" className="flex flex-wrap gap-0.5 border-b border-line p-1.5 sm:gap-1 sm:p-2">
+                  {SHOW.map(([key, label, band]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={show === key}
+                      onClick={() => replaceRoute(queueHash(key, at))}
+                      className={`min-h-11 border px-1.5 text-sm whitespace-nowrap sm:px-3 sm:text-[0.95rem] ${show === key ? 'border-[#718a3f] bg-[#313d20] text-lime' : 'border-transparent text-ink-2 hover:border-line'}`}
+                    >
+                      {label} <span className="font-mono text-sm">{inGroup(band).length}</span>
+                    </button>
+                  ))}
+                </div>
+                <div aria-hidden="true" className={`${COLUMNS} kicker border-b border-line py-2`}>
+                  <span className="hidden sm:block">Priority</span>
+                  <span>Subject / sender</span>
+                  <span className="hidden sm:block">Status</span>
+                  <span className="text-right">Points</span>
+                </div>
+                {rows.length === 0 ? (
+                  <p className="px-4 py-6">No emails in this group.</p>
+                ) : (
+                  <ol>
+                    {rows.map((row) => {
+                      const mail = plan.parsed[row.name] as ParsedEmail | undefined
+                      const on = row.name === chosen?.name
+                      const status = <Status run={runs[row.name]} elsewhere={elsewhere.includes(row.name)} />
+                      return (
+                        <li key={row.name} className="border-b border-[#343e32] last:border-0">
+                          <button
+                            type="button"
+                            aria-pressed={on}
+                            onClick={() => select(row.name)}
+                            onDoubleClick={() => (location.hash = `#/email/${row.name}`)}
+                            className={`${COLUMNS} w-full py-2.5 text-left -outline-offset-4! ${on ? 'bg-chosen shadow-[inset_3px_0_var(--color-lime)]' : 'hover:bg-[#272f22]'}`}
+                          >
+                            <span className="col-span-full mb-0.5 text-sm sm:col-auto sm:mb-0 sm:text-[0.95rem]">
+                              {row.band ? <PriorityMark band={row.band} /> : <span className="text-ink-2">Not sorted yet</span>}
+                            </span>
+                            <span className="min-w-0">
+                              <span className="block truncate font-bold">{mail ? plain(mail.subject) || 'No subject' : row.name}</span>
+                              <span className="block truncate font-mono text-sm text-ink-2">
+                                {mail ? mail.address || 'No readable sender' : 'Not read yet'}
+                              </span>
+                              {(runs[row.name] || elsewhere.includes(row.name)) && (
+                                <span className="mt-0.5 block text-sm sm:hidden">{status}</span>
+                              )}
+                            </span>
+                            <span className="hidden text-[0.95rem] sm:block">{status}</span>
+                            <span className="text-right font-mono whitespace-nowrap">
+                              {row.score ?? '-'}
+                              <span className="sr-only"> triage points</span>
+                            </span>
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ol>
+                )}
+              </div>
+  )
+
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
-      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-        <div>
-          <h1 className="text-3xl font-bold sm:text-4xl">
-            {known
-              ? waiting.length
-                ? `${waiting.length} reported ${waiting.length === 1 ? 'email' : 'emails'} to look at`
-                : 'The inbox is clear'
-              : 'Reported emails'}
-          </h1>
-          <p className="mt-2 max-w-[60ch] text-ink-2">
-            The riskiest come first. The order is a quick estimate from fixed checks, not a verdict.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2 sm:gap-3">
-          <Button aria-expanded={adding} onClick={() => setAdding(!adding)}>
-            Add an email
-          </Button>
-          {known && next && (
-            <Button look="primary" onClick={() => (location.hash = `#/email/${next.name}`)}>
-              {runs[next.name] ? 'Open the first one' : 'Investigate the riskiest'}
+    <div className="ruled flex-1">
+      <div className="mx-auto w-full max-w-[84rem] px-4 py-7 sm:px-8 sm:py-9">
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+          <div>
+            <p className="kicker">
+              Inbox{known && ` / ${waiting.length} reported ${waiting.length === 1 ? 'message' : 'messages'}`}
+            </p>
+            <h1 className="mt-1 text-[clamp(3rem,7vw,5.5rem)] leading-[0.92]!">
+              {known && !waiting.length ? 'The inbox is clear' : 'Reported emails'}
+            </h1>
+            <p className="mt-3 text-ink-2">Fixed checks estimate review priority. A verdict comes after investigation.</p>
+          </div>
+          <div className="flex flex-wrap gap-2 sm:gap-3">
+            <Button aria-expanded={adding} onClick={() => setAdding(!adding)}>
+              Add an email
             </Button>
+            {known && next && (
+              <GoLink href={`#/email/${next.name}`}>
+                {runs[next.name] ? 'Open the first one' : 'Investigate the riskiest'}
+              </GoLink>
+            )}
+          </div>
+        </div>
+
+        {adding && <AddEmail onDone={() => setAdding(false)} />}
+
+        <div className="mt-6">
+          {plan.status === 'loading' && known && (
+            <p role="status" className="mb-4 font-semibold">
+              Sorting the inbox again
+            </p>
+          )}
+          {plan.status === 'loading' && !known && (
+            <div role="status" className="border border-line bg-panel">
+              <p className="border-b border-line px-4 py-3 text-ink-2">Sorting the inbox</p>
+              {[0, 1, 2, 3, 4].map((i) => (
+                <div key={i} className="h-16 border-b border-line last:border-0" />
+              ))}
+            </div>
+          )}
+          {plan.status === 'error' && (
+            <Notice tone="problem" title={known ? 'The order below may be out of date' : 'The inbox could not be sorted'}>
+              <p>{plan.message}</p>
+              <div className="mt-3 flex flex-wrap gap-3">
+                <Button look="primary" onClick={() => void refreshPlan()}>
+                  Try again
+                </Button>
+                <Button onClick={() => (location.hash = '#/recorded')}>Watch the recorded run</Button>
+              </div>
+            </Notice>
+          )}
+          {plan.status === 'ready' && waiting.length === 0 && (
+            <Empty title="Every email has been handled">
+              See what was decided in <a className="text-lime underline underline-offset-4" href="#/results">Results</a>, add an
+              email of your own, or use Reset demo to start over.
+            </Empty>
+          )}
+          {known && waiting.length > 0 && (
+            <div
+              className={`grid items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] ${plan.status === 'error' ? 'mt-6' : ''}`}
+            >
+              {wide && list}
+              {chosen && email ? (
+                <Preview key={chosen.name} row={chosen} email={email} run={runs[chosen.name]} elsewhere={elsewhere.includes(chosen.name)} />
+              ) : (
+                chosen && <p className="border border-line bg-panel p-4">This email has not been read yet.</p>
+              )}
+              {!wide && list}
+            </div>
+          )}
+          {known && waiting.length > 0 && (
+            <p className="mt-4 max-w-[70ch] text-ink-2">
+              A low score means the checks found little. It never means an email is safe.
+            </p>
+          )}
+          {moved > 0 && (
+            <p className="mt-2 text-ink-2">
+              {moved} more {moved === 1 ? 'has' : 'have'} been moved out of the inbox. See{' '}
+              <a className="text-lime underline underline-offset-4" href="#/results">
+                Results
+              </a>
+              .
+            </p>
           )}
         </div>
-      </div>
-
-      {adding && <AddEmail onDone={() => setAdding(false)} />}
-
-      <div className="mt-7">
-        {plan.status === 'loading' && known && (
-          <p role="status" className="mb-4 font-semibold">
-            Sorting the inbox again
-          </p>
-        )}
-        {plan.status === 'loading' && !known && (
-          <div role="status">
-            <span className="sr-only">Sorting the inbox</span>
-            {[0, 1, 2, 3, 4].map((i) => (
-              <div key={i} className="mb-px h-[5.5rem] bg-paper" />
-            ))}
-          </div>
-        )}
-        {plan.status === 'error' && (
-          <Notice tone="problem" title={known ? 'The order below may be out of date' : 'The inbox could not be sorted'}>
-            <p>{plan.message}</p>
-            <div className="mt-3 flex flex-wrap gap-3">
-              <Button look="primary" onClick={() => void refreshPlan()}>
-                Try again
-              </Button>
-              <Button onClick={() => (location.hash = '#/recorded')}>Watch the recorded run</Button>
-            </div>
-          </Notice>
-        )}
-        {plan.status === 'ready' && waiting.length === 0 && (
-          <Empty title="Every email has been handled">
-            See what was decided in <a className="text-postal underline underline-offset-4" href="#/results">Results</a>, add
-            an email of your own, or use Reset demo to start over.
-          </Empty>
-        )}
-        {known && waiting.length > 0 && (
-          <div className={`grid items-start gap-x-10 ${lit ? 'xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]' : ''} ${plan.status === 'error' ? 'mt-6' : ''}`}>
-            <ol className="border-t border-line">
-              {waiting.map((row) => {
-                const email = plan.parsed[row.name] as ParsedEmail | undefined
-                const on = row.name === shown?.name
-                return (
-                  <li key={row.name} className="border-b border-line">
-                    <a
-                      href={`#/email/${row.name}`}
-                      onMouseEnter={() => setLooking(row.name)}
-                      onFocus={() => setLooking(row.name)}
-                      className={`group relative grid gap-x-6 gap-y-1.5 px-4 py-4 before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-chalk before:transition-transform before:duration-150 sm:px-5 md:grid-cols-[8.5rem_minmax(0,1fr)_10.5rem] md:items-center ${on ? 'before:scale-y-0 xl:bg-paper xl:before:scale-y-100' : 'before:scale-y-0'} hover:bg-paper`}
-                    >
-                      <span className="flex items-center justify-between gap-3 md:block">
-                        {row.band ? <PriorityMark band={row.band} /> : <span className="text-ink-2">Not sorted yet</span>}
-                        {row.score !== undefined && <Score score={row.score} max={max} />}
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block truncate text-lg font-semibold group-hover:underline group-hover:underline-offset-4">
-                          {email ? email.subject || 'No subject' : row.name}
-                        </span>
-                        <span className="block truncate font-mono text-[0.95rem] text-ink-2">
-                          {email ? email.address || 'No readable sender' : 'Not read yet'}
-                        </span>
-                      </span>
-                      <span className="flex items-baseline justify-between gap-3 md:block md:text-right">
-                        <Status run={runs[row.name]} elsewhere={elsewhere.includes(row.name)} />
-                        <span className="block text-sm text-ink-2">{row.name}</span>
-                      </span>
-                    </a>
-                  </li>
-                )
-              })}
-            </ol>
-            {shown && lit && <Preview row={shown} email={lit} />}
-          </div>
-        )}
-        {moved > 0 && (
-          <p className="mt-4 text-ink-2">
-            {moved} more {moved === 1 ? 'has' : 'have'} been moved out of the inbox. See{' '}
-            <a className="text-postal underline underline-offset-4" href="#/results">
-              Results
-            </a>
-            .
-          </p>
-        )}
       </div>
     </div>
   )

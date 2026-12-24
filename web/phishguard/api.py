@@ -23,7 +23,7 @@ from typing import Callable
 from . import signing
 from .email_parser import MAX_RAW, parse_email
 from .errors import BadRequest, ClientGone, ProviderError
-from .phish_tools import EMAIL_NAME, plan_queue
+from .phish_tools import EMAIL_NAME, all_findings, plan_queue
 from .providers import get_provider
 from .runner import Runner, inputs_digest, new_state
 
@@ -114,9 +114,10 @@ def _plan(body: dict) -> dict:
     if not isinstance(emails, dict) or len(emails) > MAX_EMAILS:
         raise BadRequest(f"Send up to {MAX_EMAILS} emails.")
     parsed = {_name(name): parse_email(_email(raw).encode("utf-8", "replace")) for name, raw in emails.items()}
-    plan = plan_queue(parsed, _records(body.get("cases", []), CASE, 100, "memory"),
-                      _blocklist(body.get("blocklist", [])))
-    return {"plan": plan, "emails": {name: e.as_dict() for name, e in parsed.items()}}
+    blocklist = _blocklist(body.get("blocklist", []))
+    plan = plan_queue(parsed, _records(body.get("cases", []), CASE, 100, "memory"), blocklist)
+    return {"plan": plan, "emails": {name: e.as_dict() for name, e in parsed.items()},
+            "findings": {name: [f.as_dict() for f in all_findings(e, blocklist)] for name, e in parsed.items()}}
 
 
 def _run(endpoint: str, body: dict, emit: Callable[[dict], None], llm=None) -> Callable[[], None]:

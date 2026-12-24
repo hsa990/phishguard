@@ -1,12 +1,61 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from 'react'
 import type { Band, Level, Severity, Verdict } from '../lib/types'
 
 type Look = 'primary' | 'secondary' | 'plain'
 
 const LOOKS: Record<Look, string> = {
-  primary: 'bg-chalk text-night hover:bg-white',
-  secondary: 'border border-ink-2 hover:bg-night-3',
-  plain: 'text-postal underline underline-offset-4 hover:text-postal-2',
+  primary: 'border border-lime bg-lime text-lime-ink hover:bg-lime-2',
+  secondary: 'border border-edge hover:border-lime hover:bg-chosen',
+  plain: 'text-lime underline underline-offset-4 hover:text-lime-2',
+}
+
+/** The envelope-shield. The same shapes as the supplied logo file. */
+export function Logo({ className = '' }: { className?: string }) {
+  return (
+    <svg viewBox="48 62 416 389" className={className} aria-hidden="true">
+      <path
+        fill="#d5f560"
+        fillRule="evenodd"
+        d="M48 62h416v221L256 451 48 283zM100 127v52l156 129 156-129v-52L256 230zM256 139l39 39-39 39-39-39z"
+      />
+    </svg>
+  )
+}
+
+/** Case and file numbers in the type that sets a zero apart from the letter o. */
+export function CaseTitle({ name }: { name: string }) {
+  return name.split(/(\d+)/).map((t, i) =>
+    i % 2 ? (
+      <span key={i} className="font-mono text-[0.84em] tracking-tight">
+        {t}
+      </span>
+    ) : (
+      t
+    ),
+  )
+}
+
+const LINK: Record<'primary' | 'secondary', string> = {
+  primary: `${LOOKS.primary} justify-between`,
+  secondary: LOOKS.secondary,
+}
+
+/** A link that looks like a button, because it goes somewhere. */
+export function GoLink({
+  look = 'primary',
+  className = '',
+  children,
+  ...rest
+}: { look?: 'primary' | 'secondary' } & AnchorHTMLAttributes<HTMLAnchorElement>) {
+  return (
+    <a
+      className={`inline-flex min-h-11 items-center gap-5 px-4 py-2 font-bold whitespace-nowrap transition-colors duration-100 ${LINK[look]} ${className}`}
+      {...rest}
+    >
+      {children}
+      <span aria-hidden="true">↗</span>
+    </a>
+  )
 }
 
 /** True when nobody is using the focus: it is nowhere, or on a heading this page moved it to. */
@@ -23,7 +72,7 @@ export function Button({
   return (
     <button
       type="button"
-      className={`min-h-11 rounded-md px-4 py-2 font-semibold transition-colors duration-100 disabled:opacity-55 ${LOOKS[look]} ${className}`}
+      className={`min-h-11 px-4 py-2 font-semibold transition-colors duration-100 disabled:opacity-55 ${LOOKS[look]} ${className}`}
       {...rest}
     />
   )
@@ -80,29 +129,20 @@ export function SeverityMark({ severity }: { severity: Severity }) {
   return <VerdictMark verdict={SEVERITY[severity]}>{severity}</VerdictMark>
 }
 
-/** The inbox order is a guess about urgency, so it is worded apart from a verdict. */
+export const BAND: Record<Band, string> = { high: 'Look first', medium: 'Look soon', low: 'Can wait' }
+
+/** The inbox order is a guess about urgency, so it is worded and drawn apart from a verdict. */
 export function PriorityMark({ band }: { band: Band }) {
-  const look = {
-    high: ['Look first', 'text-phishing', 3],
-    medium: ['Look soon', 'text-suspicious', 2],
-    low: ['Can wait', 'text-ink-2', 1],
-  }[band] as [string, string, number]
+  const color = { high: 'text-phishing', medium: 'text-suspicious', low: 'text-ink-2' }[band]
+  const filled = { high: 3, medium: 2, low: 1 }[band]
   return (
-    <span className={`inline-flex items-center gap-2 font-semibold ${look[1]}`}>
-      <svg viewBox="0 0 18 16" className="h-4 w-[18px] shrink-0" aria-hidden="true">
-        {[1, 2, 3].map((i) => (
-          <rect
-            key={i}
-            x={(i - 1) * 6.5 + 0.5}
-            y={16 - i * 5}
-            width="4"
-            height={i * 5 - 0.5}
-            fill={i <= look[2] ? 'currentColor' : 'none'}
-            stroke="currentColor"
-          />
+    <span className={`inline-flex items-center gap-2 whitespace-nowrap ${color}`}>
+      <svg viewBox="0 0 26 10" className="h-2.5 w-[26px] shrink-0" aria-hidden="true">
+        {[0, 1, 2].map((i) => (
+          <path key={i} d={`M${i * 8 + 5} 1l4 4-4 4-4-4z`} fill={i < filled ? 'currentColor' : 'none'} stroke="currentColor" />
         ))}
       </svg>
-      {look[0]}
+      {BAND[band]}
     </span>
   )
 }
@@ -110,8 +150,8 @@ export function PriorityMark({ band }: { band: Band }) {
 const LEVEL: Record<Level, [string, string, string]> = {
   strong: ['Strong sign', 'text-phishing', 'M6.3 1h7.4L19 6.3v7.4L13.7 19H6.3L1 13.7V6.3z'],
   weak: ['Weak sign', 'text-suspicious', 'M10 1.2 19.4 18H.6z'],
-  safe: ['Nothing found', 'text-legitimate', 'M10 1a9 9 0 1 0 .01 0z'],
-  info: ['Note', 'text-signal', 'M3 3h14v14H3z'],
+  safe: ['Nothing found', 'text-ink-2', 'M10 1a9 9 0 1 0 .01 0z'],
+  info: ['Note', 'text-ink-2', 'M3 3h14v14H3z'],
 }
 
 export function LevelMark({ level, text }: { level: Level; text?: string }) {
@@ -130,7 +170,7 @@ export function Notice({ tone = 'info', title, children }: { tone?: 'info' | 'pr
   return (
     <div
       role={tone === 'problem' ? 'alert' : undefined}
-      className={`rounded-md border bg-paper p-4 ${tone === 'problem' ? 'border-phishing' : 'border-postal'}`}
+      className={`border bg-panel p-4 ${tone === 'problem' ? 'border-phishing' : 'border-edge'}`}
     >
       <p className="font-semibold">{title}</p>
       {children && <div className="mt-1 max-w-[70ch] text-ink-2">{children}</div>}

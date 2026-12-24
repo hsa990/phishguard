@@ -511,6 +511,16 @@ class OverHttp(unittest.TestCase):
                 self.assertEqual(self.post("start", {"check": True}, quote(chosen, safe=""))[0], 200)
                 self.assertEqual(self.post("start", {"check": True}, "wrong")[0], 401)
 
+    def test_the_plan_shows_the_evidence_behind_the_estimate(self):
+        status, data = self.post("plan", {"emails": {"004.eml": sample("004.eml"), "002.eml": sample("002.eml")},
+                                          "blocklist": ["company.com"]})
+        self.assertEqual(status, 200)
+        spots = [s for f in data["findings"]["004.eml"] for s in f["spots"]]
+        self.assertIn(["from", "micros0ft.com"], spots)
+        self.assertIn(["link", "http://192.168.44.9/m365/login"], spots)
+        # It uses the visitor's own blocklist, as the score does.
+        self.assertEqual(data["findings"]["002.eml"][0]["code"], "blocklisted")
+
     def test_one_broken_email_does_not_hide_the_others(self):
         raw = "From: a@paypal.com\n" + "Content-Type: message/rfc822\n\n" * 1000
         status, data = self.post("plan", {"emails": {"bad.eml": raw, "005.eml": sample("005.eml"),
