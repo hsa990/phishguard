@@ -10,6 +10,23 @@ Try it: **[phishguard490.vercel.app](https://phishguard490.vercel.app)**
 
 The web version investigates one email at a time and shows each check, the evidence it found and the vote on the verdict as they happen. No action runs until a person approves it, and the server enforces that. Actions are simulated.
 
+Each finding is numbered. Where specific words triggered it, selecting it lights them up in the email, and where none did, it says so. The score only sets the order of review: the agent proposes the verdict and the action.
+
+<details>
+<summary>Transcript of the 60-second film</summary>
+
+A password reset. A familiar name. One character gives it away.
+
+PhishGuard is a phishing triage project that puts the evidence in front of the reviewer. The inbox ranks reported emails using fixed checks. The score tells you where to start. A verdict comes later.
+
+Open the case and select a finding. A zero in the sender domain lights up in the original message. Then follow the next marker. The reset link points to an IP address, and stays inactive in the preview. On mobile, tapping the finding takes you back to the highlighted message. The evidence stays in context.
+
+The recorded run shows how the agent collects evidence, checks its recommendation, and pauses for a person to approve the proposed action. (In this recording, a script gave the approvals.)
+
+Explore the case, watch the recorded run, or review the project on GitHub. PhishGuard. Trust the evidence.
+
+</details>
+
 - **Recorded run** replays a real saved run and needs no passcode. Live runs do.
 - The web version sends email text to Google's Gemini API, so use the sample emails only. The command-line version below keeps email text on your machine.
 - The code is in [`web/`](web/). [`web/README.md`](web/README.md) covers setup, design and limitations.
