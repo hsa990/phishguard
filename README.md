@@ -8,6 +8,12 @@ PhishGuard reads reported emails, runs its own checks, decides a verdict, and th
 
 Try it: **[phishguard490.vercel.app](https://phishguard490.vercel.app)**
 
+
+
+https://github.com/user-attachments/assets/aaf35187-82d2-45cc-bf91-0488eb642589
+
+
+
 The web version investigates one email at a time and shows each check, the evidence it found and the vote on the verdict as they happen. No action runs until a person approves it, and the server enforces that. Actions are simulated.
 
 Each finding is numbered. Where specific words triggered it, selecting it lights them up in the email, and where none did, it says so. The score only sets the order of review: the agent proposes the verdict and the action.
