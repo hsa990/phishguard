@@ -10,7 +10,7 @@ Try it: **[phishguard490.vercel.app](https://phishguard490.vercel.app)**
 
 
 
-https://github.com/user-attachments/assets/aaf35187-82d2-45cc-bf91-0488eb642589
+https://github.com/user-attachments/assets/9489c07d-e72d-4505-953e-16fbffdaa4aa
 
 
 
@@ -19,17 +19,25 @@ The web version investigates one email at a time and shows each check, the evide
 Each finding is numbered. Where specific words triggered it, selecting it lights them up in the email, and where none did, it says so. The score only sets the order of review: the agent proposes the verdict and the action.
 
 <details>
-<summary>Transcript of the 60-second film</summary>
+<summary>Transcript of the 50-second film</summary>
 
-A password reset. A familiar name. One character gives it away.
+Your CEO needs a hundred and eighty thousand riyals. Today. And… keep it between us.
 
-PhishGuard is a phishing triage project that puts the evidence in front of the reviewer. The inbox ranks reported emails using fixed checks. The score tells you where to start. A verdict comes later.
+No link. No attachment. Nothing to scan. Just a really good lie.
 
-Open the case and select a finding. A zero in the sender domain lights up in the original message. Then follow the next marker. The reset link points to an IP address, and stays inactive in the preview. On mobile, tapping the finding takes you back to the highlighted message. The evidence stays in context.
+So don't read it like an employee. Read it like a detective. The CEO… is on Gmail. Hit reply, and it goes to someone else. "Before close of business." Yeah. I bet.
 
-The recorded run shows how the agent collects evidence, checks its recommendation, and pauses for a person to approve the proposed action. (In this recording, a script gave the approvals.)
+Now ask the AI. Three times. Phishing. Phishing. Phishing. Then a second check, with no AI in it. Same answer.
 
-Explore the case, watch the recorded run, or review the project on GitHub. PhishGuard. Trust the evidence.
+It's ready to lock the email down, open a ticket and warn the team. And it stops. Because that part is your call.
+
+(On screen: Recorded run, 24 December 2026. A script gave these approvals. No email was sent or moved.)
+
+PhishGuard.
+
+(On screen: a pen signs the case. Made with ♥ by Hisham Albaiti.)
+
+Trust the evidence.
 
 </details>
 
