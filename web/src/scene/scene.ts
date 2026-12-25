@@ -1,5 +1,5 @@
 import { camera, mul, place, start, through } from './gl'
-import { back, ballot, type Box, fontsReady, front, glyph, request, reverse, SHEET, strip } from './pages'
+import { back, ballot, type Box, fontsReady, front, glyph, request, reverse, SHEET, signature, strip } from './pages'
 
 const TAN = Math.tan((16 * Math.PI) / 180)
 const W = 1
@@ -21,8 +21,8 @@ interface Shot {
   yaw: number
   pitch: number
   roll: number
-  /** 0 looks at the middle of the sheet, 1 at the sender, 2 at the link. */
-  at: 0 | 1 | 2
+  /** 0 looks at the middle of the sheet, 1 at the sender, 2 at the link, 3 at the signature. */
+  at: 0 | 1 | 2 | 3
   radius: number
   ambient: number
   z: number
@@ -33,6 +33,7 @@ const SHOTS: Shot[] = [
   { w: 0.84, h: 0.5, yaw: 0.26, pitch: -0.24, roll: -0.03, at: 2, radius: 0.52, ambient: 0.44, z: 0 },
   { w: 1.3, h: 1.3, yaw: Math.PI + 0.3, pitch: -0.12, roll: -0.04, at: 0, radius: 1.1, ambient: 0.36, z: -0.35 },
   { w: 1.24, h: 1.24, yaw: Math.PI - 0.22, pitch: -0.1, roll: 0.03, at: 0, radius: 1.2, ambient: 0.3, z: -0.4 },
+  { w: 0.74, h: 0.5, yaw: Math.PI * 2 - 0.24, pitch: -0.26, roll: 0.045, at: 3, radius: 0.4, ambient: 0.4, z: 0 },
 ]
 
 /** From the sheet's drawing grid to its own space, with the middle at 0. */
@@ -55,7 +56,7 @@ export async function createScene(view: HTMLCanvasElement, wide: () => boolean, 
   const gl = view.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' })
   if (!gl) throw new Error('No WebGL 2')
   await fontsReady()
-  const { set, draw, texture } = start(gl)
+  const { set, draw, texture } = await start(gl)
 
   // Freeing it takes a moment, so that waits until the next screen has come to rest.
   const free = () => setTimeout(() => gl.getExtension('WEBGL_lose_context')?.loseContext(), 900)
@@ -81,6 +82,11 @@ export async function createScene(view: HTMLCanvasElement, wide: () => boolean, 
   const two = back(fine)
   await breathe()
   pages.push(await send(() => two.art), await send(() => two.ink))
+  const sign = signature(fine * 1.25)
+  await breathe()
+  pages.push(await send(() => sign.art))
+  const signed = local(sign.box)
+  const heart = local(sign.heart)
   const cards = {
     domain: await send(() => strip('micros0ft.com', pad(one.domain, 14), 2.6)),
     link: await send(() => strip('hxxp://192[.]168[.]44[.]9/m365/login', pad(one.link, 14), 1.8)),
@@ -100,6 +106,8 @@ export async function createScene(view: HTMLCanvasElement, wide: () => boolean, 
   let before = 0
   let calm = 0
   let onZero = 0
+  let written = 0
+  let beating = 0
   let frame = 0
   let on = false
   let sharpness = Math.min(devicePixelRatio, 2)
@@ -155,11 +163,12 @@ export async function createScene(view: HTMLCanvasElement, wide: () => boolean, 
     const yaw = get('yaw') + tilt.x * 0.13 + Math.sin(age * 0.7) * 0.02 * idle + (1 - entry) * 0.7
     const pitch = get('pitch') - tilt.y * 0.1 + Math.cos(age * 0.55) * 0.015 * idle - (1 - entry) * 1.15
     // The page swings towards the reader while it turns over, so it never cuts through the desk.
-    const turning = Math.sin(clamp(p - 2) * Math.PI) * (p > 2 && p < 3 ? 1 : 0)
+    const over = p > 4 ? p - 4 : p - 2
+    const turning = over > 0 && over < 1 ? Math.sin(over * Math.PI) : 0
     const paper = place(0, (1 - entry) * -0.35, get('z') + turning * 0.35 - (1 - entry) * 0.5, pitch, yaw, get('roll'))
 
     const spot = (s: Shot): [number, number, number] =>
-      s.at === 1 ? through(paper, domain.x, domain.y, 0.05) : s.at === 2 ? through(paper, link.x, link.y, 0.05) : [0, 0, 0]
+      s.at === 1 ? through(paper, domain.x, domain.y, 0.05) : s.at === 3 ? through(paper, signed.x - 0.01, signed.y + 0.02, 0.05) : s.at === 2 ? through(paper, link.x, link.y, 0.05) : [0, 0, 0]
     const [sa, sb] = [spot(a), spot(b)]
     const look = sa.map((v, k) => mix(v, sb[k], t))
     // On a phone the first screen carries the most text, so the page stands smaller and higher there.
@@ -175,20 +184,45 @@ export async function createScene(view: HTMLCanvasElement, wide: () => boolean, 
     if (held) to = [eye[0] + (held.x - sx) * TAN * aspect * far, eye[1] + (held.y - sy) * TAN * far]
     const lock = ease(p) * 0.82
     to = [mix(to[0], look[0], lock), mix(to[1], look[1], lock)]
-    const quick = 1 - Math.exp(-dt * (held ? 11 : 3.2))
+    // The name is written while its page is in view, and taken back when it is left.
+    const signing = clamp((p - 4.55) / 0.3)
+    written = signing === 1 ? Math.min(written + dt / 3.4, 1.6) : Math.max(written - dt * 2.2, 0)
+    const busy = signing * (written < 1.02 ? 1 : 0)
+    if (signing) {
+      const [x, y] = sign.pen(Math.min(written, 1))
+      const at = local({ x, y, w: 0, h: 0 })
+      const end = written < 1.02 ? at : heart
+      const [tx, ty] = through(paper, end.x, end.y, 0)
+      const pull = signing * (busy ? 0.9 : held ? 0.25 : 0.75)
+      to = [mix(to[0], tx, pull), mix(to[1], ty, pull)]
+      if (busy) calm = Math.min(calm, 1)
+    }
+    const quick = 1 - Math.exp(-dt * (busy ? 9 : held ? 11 : 3.2))
     lamp.x += (to[0] - lamp.x) * quick
     lamp.y += (to[1] - lamp.y) * quick
 
     const seen = camera(eye[0], eye[1], eye[2], TAN, aspect, sx, sy)
     gl!.clearColor(0.0824, 0.098, 0.0745, 1)
     gl!.clear(gl!.COLOR_BUFFER_BIT | gl!.DEPTH_BUFFER_BIT)
+    // It swells out of the paper once the name is there, then beats: two knocks and a rest. The lamp close to it makes it race.
+    const born2 = clamp((written - 1.02) / 0.22)
+    const grown = born2 && 1 + 2.2 * (born2 - 1) ** 3 + 1.2 * (born2 - 1) ** 2
+    const [hx, hy] = through(paper, heart.x, heart.y, 0)
+    const near = held ? clamp(1.6 - Math.hypot(lamp.x - hx, lamp.y - hy) * 9) : 0
+    beating = born2 ? beating + dt * (1.05 + near * 0.9) : 0
+    const knock = beating % 1
+    const rest = clamp((12 - calm) / 1.5)
+    const beat = (Math.exp(-(((knock - 0.1) / 0.055) ** 2)) + 0.62 * Math.exp(-(((knock - 0.31) / 0.065) ** 2))) * rest
+    const warm = grown * (0.55 + beat * 0.65)
+    const ripple = clamp((knock - 0.08) / 0.7)
+    const heartSize = heart.w * 1.15 * grown * (1 + beat * 0.17)
     const up = [ease(1 - Math.abs(p - 1) * 1.25), ease(1 - Math.abs(p - 2) * 1.25)]
     const lift = [up[0] * 0.075, up[1] * 0.075]
     set({
-      view: seen, eye, lamp: [lamp.x, lamp.y, 0.75 + get('z')], radius: get('radius'), power: light, ambient: get('ambient') * (0.35 + 0.65 * light), open: 1, seen: entry,
+      view: seen, eye, lamp: [lamp.x, lamp.y, 0.75 + get('z')], radius: get('radius'), power: light, ambient: get('ambient') * (0.35 + 0.65 * light), open: 1 - ease((p - 4.3) / 0.5), seen: entry,
       cut: [domain.x, domain.y, domain.w / 2, domain.h / 2, link.x, link.y, link.w / 2, link.h / 2], rise: lift,
       shade: [0.1, -0.12, (W / 2) * Math.max(Math.abs(Math.cos(yaw)), 0.12), (H / 2) * Math.cos(pitch)], shadeTurn: [Math.cos(get('roll')), Math.sin(get('roll'))],
-      bend: 0, wave: 0,
+      bend: 0, wave: 0, signed: [signed.x, signed.y, signed.w / 2, signed.h / 2], written: Math.min(written, 1.6) * 1.06, heartAt: [heart.x, heart.y, heartSize], warm, ripple,
     })
     draw([], { kind: 1, model: place(0, 0, -0.75), size: [14, 14] })
     const curl = 0.09 + turning * 0.3 + (1 - entry) * 0.5
@@ -211,9 +245,12 @@ export async function createScene(view: HTMLCanvasElement, wide: () => boolean, 
       if (show > 0.01) draw([cards.zero, cards.zero, cards.letter, cards.letter], { ...flat, bend: 0, model: tile, size: [0.056, 0.0728] })
     })
 
-    // Three separate votes, then what the agent asks for.
+    if (heartSize > 0.001) draw([], { kind: 3, model: mul(paper, place(heart.x, heart.y, raised(heart.x, heart.y) + 0.006 + grown * 0.014, 0.1, Math.sin(age * 0.9) * 0.22 * rest, -0.05)), size: [heartSize, heartSize] })
+
+    // Three separate votes, then what the agent asks for. Both are gone before the page turns back.
     const votes = p - 2.45
-    if (votes > 0) {
+    const leave = ease((p - 4) / 0.36)
+    if (votes > 0 && leave < 1) {
       const away = ease(p - 3)
       cards.ballots.forEach((art, k) => {
         const come = out((votes - k * 0.06) / 0.34)
@@ -221,15 +258,15 @@ export async function createScene(view: HTMLCanvasElement, wide: () => boolean, 
         const flip = ease((votes - 0.18 - k * 0.07) / 0.18)
         const side = k - 1
         const x = mix(side * 0.43, side * 0.3, away)
-        const y = mix(mix(-1.5, -0.04 + Math.abs(side) * -0.03, come), 0.36 - Math.abs(side) * 0.02, away)
-        const m = place(x, y, mix(0.28 + (1 - come) * 0.5, 0.05, away), (1 - come) * 0.9 - 0.06, (1 - flip) * Math.PI + side * -0.13 + tilt.x * 0.12, side * -0.05, mix(1, 0.72, away))
+        const y = mix(mix(-1.5, -0.04 + Math.abs(side) * -0.03, come), 0.36 - Math.abs(side) * 0.02, away) + leave * (1.5 + k * 0.12)
+        const m = place(x, y, mix(0.28 + (1 - come) * 0.5, 0.05, away) + leave * 0.7, (1 - come) * 0.9 - 0.06, (1 - flip) * Math.PI + side * -0.13 + tilt.x * 0.12, side * -0.05, mix(1, 0.72, away))
         draw([art, art, cards.reverse, cards.reverse], { kind: 2, model: m, size: [0.4, 0.5], bend: (1 - come) * 0.6, wave: 0 })
       })
       const ask = out((p - 3.3) / 0.6)
       if (ask > 0)
         draw([cards.request, cards.request, cards.request, cards.request], {
           kind: 2, size: [1.12, 0.5227], bend: (1 - ask) * 0.4, wave: 0,
-          model: place(0, mix(-1.5, -0.2, ask) + Math.sin(age * 1.1) * 0.008 * idle, 0.34, (1 - ask) * 1.1 - 0.08 - tilt.y * 0.06, tilt.x * 0.1 + 0.1, 0.012),
+          model: place(0, mix(-1.5, -0.2, ask) + Math.sin(age * 1.1) * 0.008 * idle - leave * 1.6, 0.34 + leave * 0.6, (1 - ask) * 1.1 - 0.08 - tilt.y * 0.06, tilt.x * 0.1 + 0.1, 0.012),
         })
     }
 

@@ -45,10 +45,25 @@ in vec2 at;
 uniform mat4 view, model;
 uniform vec2 size;
 uniform float bend, wave;
+uniform highp int kind;
 out vec2 uv;
 out vec3 world, normal;
 float lift(vec2 p) { return bend * (p.x * p.x * 1.1 + p.y * p.y * .5 + p.x * p.y * .7) + wave * sin(p.x * 3.1 + p.y * 2.3); }
+// A heart's outline, and how far it swells between its edge and its middle.
+vec2 heart(float a) { float s = sin(a); return vec2(16. * s * s * s, 13. * cos(a) - 5. * cos(2. * a) - 2. * cos(3. * a) - cos(4. * a)) / 32.; }
 void main() {
+  if (kind == 3) {
+    vec2 q = at * 2.;
+    float r = max(abs(q.x), abs(q.y)), a = atan(q.x, q.y + step(r, 0.));
+    vec2 side = heart(a + .03) - heart(a - .03);
+    float up = sqrt(max(1. - r * r, 0.));
+    vec4 w = model * vec4(heart(a) * r * size, up * size.x * .3, 1.);
+    uv = q;
+    world = w.xyz;
+    normal = mat3(model) * normalize(vec3(normalize(vec2(-side.y, side.x) + 1e-6) * r, up * .9 + .02));
+    gl_Position = view * w;
+    return;
+  }
   vec2 p = at * size;
   float h = lift(p), e = .01;
   vec3 n = normalize(vec3(h - lift(p + vec2(e, 0.)), h - lift(p + vec2(0., e)), e));
@@ -63,17 +78,20 @@ const FRAGMENT = `#version 300 es
 precision highp float;
 in vec2 uv;
 in vec3 world, normal;
-uniform sampler2D art, ink, artBack, inkBack;
-uniform int kind;
+uniform sampler2D art, ink, artBack, inkBack, name;
+uniform highp int kind;
 uniform vec3 lamp, eye;
 uniform vec2 size;
 uniform float radius, power, ambient, open, seen;
 uniform vec4 cut[2];
 uniform vec2 rise;
+uniform vec4 signed;
+uniform vec3 heartAt;
+uniform float written, warm, ripple;
 uniform vec4 shade;
 uniform vec2 shadeTurn;
 out vec4 color;
-const vec3 DESK = vec3(.0824, .098, .0745), LIME = vec3(.835, .961, .376);
+const vec3 DESK = vec3(.0824, .098, .0745), LIME = vec3(.835, .961, .376), RED = vec3(.93, .24, .17);
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float box(vec2 p, vec2 b) { vec2 d = abs(p) - b; return length(max(d, 0.)) + min(max(d.x, d.y), 0.); }
 void main() {
@@ -113,6 +131,28 @@ void main() {
         c = mix(c, vec3(.16, .18, .12), smoothstep(.0015, -.0015, box(p, cut[i].zw)) * min(up * 40., 1.) * .8);
       }
     }
+    if (face && written > 0.) {
+      vec2 p = (uv - .5) * size - signed.xy, s = p / signed.zw;
+      if (max(abs(s.x), abs(s.y)) < 1.) {
+        vec3 pen = texture(name, s * .5 + .5).rgb;
+        float done = smoothstep(written + .004, written - .004, pen.r);
+        // Fresh ink still glows. Then it dries.
+        float wet = done * smoothstep(written - .16, written, pen.r) * step(written, 1.35);
+        c = mix(c, base * LIME * 1.05, pen.b * wet * .9);
+        c = mix(c, mix(vec3(.10, .125, .05), vec3(.2, .27, .03), wet) * (.5 + .5 * spot), smoothstep(.25, .75, pen.g) * done);
+      }
+      float d = distance((uv - .5) * size, heartAt.xy);
+      // The heart warms the paper around it, and every beat runs outwards through it.
+      c *= 1. - .34 * smoothstep(heartAt.z * .8, heartAt.z * .2, distance((uv - .5) * size, heartAt.xy + vec2(-.14, .22) * heartAt.z)) * step(.0001, heartAt.z);
+      float k = (d - ripple * .55) * 26.;
+      c += base * RED * (exp(-d * d * 130.) * .55 + exp(-k * k) * .5 * (1. - ripple)) * warm;
+    }
+    color = vec4(c, 1.);
+  } else if (kind == 3) {
+    vec3 h = normalize(l + v);
+    float wrap = max(dot(n, l) * .6 + .4, 0.), rim = pow(1. - max(dot(n, v), 0.), 3.);
+    vec3 c = RED * (.34 + .85 * wrap) + vec3(1., .72, .6) * pow(max(dot(n, h), 0.), 60.) * .9 + vec3(1., .5, .36) * pow(max(dot(n, h), 0.), 9.) * .22;
+    c += mix(vec3(.45, .05, .03), LIME, .35) * rim * .35 + RED * warm * .3;
     color = vec4(c, 1.);
   } else {
     // Cards carry their own colours, so the lamp only shades them.
@@ -126,7 +166,7 @@ export interface Texture {
 }
 export type Values = Record<string, number | number[] | Mat>
 
-export function start(gl: WebGL2RenderingContext) {
+export async function start(gl: WebGL2RenderingContext) {
   const program = gl.createProgram()
   for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]] as const) {
     const s = gl.createShader(type)!
@@ -135,6 +175,11 @@ export function start(gl: WebGL2RenderingContext) {
     gl.attachShader(program, s)
   }
   gl.linkProgram(program)
+  // Asking for the result makes the page wait for it, so where the browser can say when it is ready, that comes first.
+  const aside = gl.getExtension('KHR_parallel_shader_compile')
+  if (aside)
+    for (let i = 0; i < 300 && !gl.isContextLost() && !gl.getProgramParameter(program, aside.COMPLETION_STATUS_KHR); i++)
+      await new Promise((r) => setTimeout(r, 16))
   if (!gl.getProgramParameter(program, gl.LINK_STATUS))
     throw new Error([gl.getProgramInfoLog(program), ...gl.getAttachedShaders(program)!.map((s) => gl.getShaderInfoLog(s))].join('\n'))
   gl.useProgram(program)
@@ -156,7 +201,7 @@ export function start(gl: WebGL2RenderingContext) {
   gl.enableVertexAttribArray(at)
   gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0)
   gl.enable(gl.DEPTH_TEST)
-  ;['art', 'ink', 'artBack', 'inkBack'].forEach((n, i) => gl.uniform1i(gl.getUniformLocation(program, n), i))
+  ;['art', 'ink', 'artBack', 'inkBack', 'name'].forEach((n, i) => gl.uniform1i(gl.getUniformLocation(program, n), i))
 
   const places = new Map<string, WebGLUniformLocation | null>()
   const where = (n: string) => {

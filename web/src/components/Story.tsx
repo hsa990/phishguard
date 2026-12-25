@@ -8,13 +8,8 @@ export interface Chapter {
   content: ReactNode
 }
 
-const canDraw = () => {
-  try {
-    return !!document.createElement('canvas').getContext('webgl2')
-  } catch {
-    return false
-  }
-}
+// Trying it for real starts the browser's graphics, which can hold up the first text. If it then fails, `works` turns false.
+const canDraw = () => 'WebGL2RenderingContext' in window
 
 /**
  * The email in three dimensions, with the page's text scrolling past it. The browser does the scrolling; the scene only
@@ -46,6 +41,7 @@ export function Story({ chapters, flat }: { chapters: Chapter[]; flat: ReactNode
         const r = el.getBoundingClientRect()
         return r.top + r.height / 2
       })
+      const ends = parts.map((el) => el.firstElementChild!.getBoundingClientRect().bottom)
       const next = centers.findIndex((c) => c > middle)
       const i = next < 0 ? parts.length - 1 : Math.max(next - 1, 0)
       const span = (centers[i + 1] ?? 0) - centers[i]
@@ -54,7 +50,12 @@ export function Story({ chapters, flat }: { chapters: Chapter[]; flat: ReactNode
         const text = el.firstElementChild as HTMLElement
         const off = (centers[k] - middle) / innerHeight
         // The first text is already there when the page opens, and the last one stays.
-        const shown = (k === 0 && off > 0) || (k === parts.length - 1 && off < 0) ? 1 : Math.min(1, Math.max(0, 1.55 - Math.abs(off) * 3))
+        // On a phone the text leaves over the page itself, so it is gone sooner there.
+        // Text taller than the window leaves only once its last line has been on the screen.
+        const away = off < 0 ? Math.min(-off, Math.max(0, 1 - ends[k] / innerHeight)) : off
+        const fade = off < 0 && !wide.matches ? 1.5 - away * 4.4 : 1.55 - away * 3
+        const held = !!text.querySelector(':focus-visible')
+        const shown = held || (k === 0 && off > 0) || (k === parts.length - 1 && off < 0) ? 1 : Math.min(1, Math.max(0, fade))
         text.style.opacity = String(shown)
         // Only out of sight: a screen reader still reads it, and the Tab key still finds its links and brings them into view.
         text.style.pointerEvents = shown ? '' : 'none'
@@ -91,7 +92,12 @@ export function Story({ chapters, flat }: { chapters: Chapter[]; flat: ReactNode
       scene?.resize()
       scrolled()
     })
-    void import('../scene/scene')
+    // The text is on the screen first.
+    const shown = new Promise((r) => requestAnimationFrame(() => setTimeout(r)))
+    // On a weak connection one request can get lost, so it is asked for twice before the flat page takes over.
+    const load = () => import('../scene/scene')
+    void Promise.all([load().catch(() => new Promise((r) => setTimeout(r, 1200)).then(load)), shown])
+      .then(([m]) => m)
       .then((m) => (gone ? null : m.createScene(canvas, () => wide.matches, () => gone)))
       .then((s) => {
         if (!s) return
@@ -107,6 +113,8 @@ export function Story({ chapters, flat }: { chapters: Chapter[]; flat: ReactNode
 
     follow()
     addEventListener('scroll', scrolled, { passive: true })
+    root.addEventListener('focusin', scrolled)
+    root.addEventListener('focusout', scrolled)
     root.addEventListener('pointermove', move)
     root.addEventListener('pointerleave', release)
     document.addEventListener('visibilitychange', run)
@@ -118,6 +126,8 @@ export function Story({ chapters, flat }: { chapters: Chapter[]; flat: ReactNode
       watch.disconnect()
       size.disconnect()
       removeEventListener('scroll', scrolled)
+      root.removeEventListener('focusin', scrolled)
+      root.removeEventListener('focusout', scrolled)
       root.removeEventListener('pointermove', move)
       root.removeEventListener('pointerleave', release)
       document.removeEventListener('visibilitychange', run)

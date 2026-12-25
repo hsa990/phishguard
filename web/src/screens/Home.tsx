@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Marked } from '../components/Marked'
+import { Signed } from '../components/Signed'
 import { type Chapter, Story } from '../components/Story'
 import { GoLink, Logo } from '../components/ui'
 import { buildEvidence, two } from '../lib/evidence'
@@ -143,6 +144,22 @@ const CHAPTERS: Chapter[] = [
       </>
     ),
   },
+  {
+    key: 'signed',
+    content: (
+      <>
+        <h2 className={`display ${TITLE}`}>Every case gets signed off. So does this one.</h2>
+        <p className={TEXT}>
+          PhishGuard was designed and built by Hisham Albaiti as the final project for CPIS 490. All of the code is open.
+        </p>
+        <div className="mt-7">
+          <GoLink look="secondary" href="https://github.com/hsa990/phishguard" target="_blank" rel="noreferrer">
+            Read the code
+          </GoLink>
+        </div>
+      </>
+    ),
+  },
 ]
 
 export function Home() {
@@ -150,9 +167,12 @@ export function Home() {
     <>
       <Story chapters={CHAPTERS} flat={<Sample />} />
       <footer className="relative border-t border-line bg-desk-2">
-        <div className="mx-auto flex w-full max-w-[84rem] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-4 text-sm text-ink-2 sm:px-8">
+        <div className="mx-auto w-full max-w-[84rem] px-4 pt-7 pb-1 sm:px-8">
+          <Signed />
+        </div>
+        <div className="mx-auto flex w-full max-w-[84rem] flex-wrap items-center gap-x-6 gap-y-2 px-4 pb-5 text-sm text-ink-2 sm:px-8">
           <Logo className="h-4 w-[1.07rem]" />
-          <p>A university demo with sample emails. Actions are simulated, and no email is ever sent.</p>
+          <p className="min-w-0 flex-1 basis-60">A university demo with sample emails. Actions are simulated, and no email is ever sent.</p>
           <a
             className="ml-auto text-lime underline underline-offset-4"
             href="https://github.com/hsa990/phishguard"

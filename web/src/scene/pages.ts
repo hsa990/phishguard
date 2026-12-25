@@ -1,4 +1,5 @@
-/** Draws what the 3D scene shows: both sides of the sheet, the lifted strips, the ballots and the action card. */
+/** Draws what the 3D scene shows: both sides of the sheet, the lifted strips, the ballots, the action card and the signature. */
+import { NAME, pen, tip } from '../lib/signature'
 
 export interface Box {
   x: number
@@ -203,6 +204,66 @@ export function request(): HTMLCanvasElement {
   g.restore()
   write(g, 'Waiting for a person', 130, 452, `700 54px ${SANS}`, '#f1eee2', -1)
   return c
+}
+
+/** Where the signature goes: the empty corner under the message. */
+const SIGNED: Box = { x: 450, y: 1470, w: 1100, h: 380 }
+const WIDTH = 960
+const LETTER = WIDTH / NAME.w
+const NAME_AT = { x: SIGNED.x + 90, y: SIGNED.y + 140 }
+/** The words before the name take this share of the writing. */
+const WORDS = 0.16
+
+/**
+ * The signature. Red says when each part is written, green is the ink itself and blue a soft edge around it.
+ * Red is drawn wider than the ink, so the edge of a letter never appears before its middle.
+ */
+export function signature(scale: number) {
+  const [art, g] = canvas(SIGNED.w, SIGNED.h, scale)
+  g.fillStyle = '#000'
+  g.fillRect(0, 0, SIGNED.w, SIGNED.h)
+  const tone = (t: number, ink: number, edge: number) => `rgb(${Math.round(4 + t * 251)},${ink},${edge})`
+  const words: [string, number, number][] = []
+  g.font = `italic 66px ${SERIF}`
+  let x = NAME_AT.x - SIGNED.x + 40
+  let heart = 0
+  for (const letter of 'Made with \u2665 by') {
+    if (letter === '\u2665') {
+      heart = x + 50
+      x += 116
+      continue
+    }
+    words.push([letter, x, (words.length / 11) * WORDS * 0.9])
+    x += g.measureText(letter).width
+  }
+  const at = [NAME_AT.x - SIGNED.x, NAME_AT.y - SIGNED.y, LETTER] as const
+  const time = (t: number) => WORDS + t * (1 - WORDS)
+  g.lineJoin = 'round'
+  for (const [wide, ink, edge] of [[34, 0, 70], [20, 0, 170], [0, 255, 255]]) {
+    for (const [letter, lx, t] of words) {
+      g.fillStyle = g.strokeStyle = tone(t, ink, edge)
+      g.lineWidth = wide
+      if (wide) g.strokeText(letter, lx, 92)
+      g.fillText(letter, lx, 92)
+    }
+    if (!wide) pen(g, ...at, 0.135, 0, 1, (t) => tone(time(t), ink, edge))
+    else {
+      // The same width all along, so it stays outside the thin parts too.
+      g.lineCap = 'round'
+      pen(g, ...at, 0.135 + wide / LETTER, 0, 1, (t) => tone(time(t), ink, edge))
+    }
+  }
+  return {
+    art,
+    box: SIGNED,
+    heart: { x: SIGNED.x + heart - 40, y: SIGNED.y + 22, w: 104, h: 104 } as Box,
+    /** Where the pen is on the sheet when this much has been written. */
+    pen(t: number): [number, number] {
+      if (t < WORDS) return [NAME_AT.x + 40 + (t / WORDS) * (x - 130), SIGNED.y + 72]
+      const [px, py] = tip((t - WORDS) / (1 - WORDS))
+      return [NAME_AT.x + px * LETTER, NAME_AT.y + py * LETTER]
+    },
+  }
 }
 
 export async function fontsReady(): Promise<void> {
