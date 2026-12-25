@@ -34,6 +34,10 @@
 /* Tall enough to keep the start or the approval card in reach without hiding what it is about. */
 @custom-variant room (@media (min-height: 36rem));
 
+/* The header fits on one line, and its tags have room for a name. Below that the navigation gets its own line. */
+@custom-variant oneline (@media (min-width: 56.25rem));
+@custom-variant tags (@media (min-width: 70rem));
+
 @layer base {
   html {
     --hole: var(--color-desk);
@@ -128,6 +132,59 @@
       5px 5px #151913,
       6px 6px #575d50;
     view-transition-name: sheet;
+  }
+
+  /* A paper tag for a link to a person's page. It is a block with two sides: pointing at it rolls it over to the account. */
+  .tag {
+    --half: 1.125rem;
+    display: grid;
+    align-items: center;
+    height: 2.75rem;
+    padding-inline: clamp(0rem, (100vw - 20rem) * 0.1, 0.25rem);
+    perspective: 26rem;
+    outline-offset: -1px;
+  }
+  .tag-block {
+    position: relative;
+    display: grid;
+    height: calc(var(--half) * 2);
+    transform-style: preserve-3d;
+    transform: translateZ(calc(var(--half) * -1));
+    transition: transform 460ms cubic-bezier(0.3, 1.35, 0.5, 1);
+    animation: tag-in 900ms 250ms var(--ease-out) backwards;
+  }
+  li + li > .tag > .tag-block {
+    animation-delay: 380ms;
+  }
+  .tag-side {
+    grid-area: 1 / 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-width: 2.25rem;
+    padding-inline: 0.5rem;
+    border: 1px solid transparent;
+    backface-visibility: hidden;
+    font-weight: 650;
+    white-space: nowrap;
+    color: #23261b;
+    background: #f1eee2 linear-gradient(#0000 calc(100% - 3px), #c6c0ad 0) border-box;
+    transform: translateZ(var(--half));
+  }
+  .tag-side + .tag-side {
+    color: #1c2405;
+    background: #d5f560 linear-gradient(#0000 calc(100% - 3px), #8ca62b 0) border-box;
+    transform: rotateX(-90deg) translateZ(var(--half));
+  }
+  .tag:is(:focus-visible, :active) > .tag-block {
+    transform: translateZ(calc(var(--half) * -1)) rotateX(90deg);
+  }
+  /* Only for a real pointer. On a phone the tag would stay turned after a tap. */
+  @media (hover: hover) {
+    .tag:hover > .tag-block {
+      transform: translateZ(calc(var(--half) * -1)) rotateX(90deg);
+    }
   }
 
   /* A numbered marker. The same number stands in the message and in the evidence index. */
@@ -336,6 +393,11 @@
   from {
     opacity: 0;
     transform: perspective(700px) translateY(18px) rotateY(-110deg) scale(0.92);
+  }
+}
+@keyframes tag-in {
+  from {
+    transform: translateZ(-1.125rem) rotateX(270deg);
   }
 }
 @keyframes working {

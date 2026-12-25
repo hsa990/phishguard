@@ -1,4 +1,5 @@
 import { Component, type ReactNode, useEffect, useRef, useState } from 'react'
+import { Tags } from './components/Tags'
 import { Button, GoLink, Logo, Notice } from './components/ui'
 import { ApiError, onPasscodeNeeded, tryPasscode } from './lib/api'
 import { fetchRecording, hasRecording } from './lib/recording'
@@ -112,9 +113,10 @@ function ResetDialog() {
       <button
         type="button"
         onClick={() => dialog.current?.showModal()}
-        className="min-h-11 px-3 text-ink-2 hover:text-lime"
+        aria-label="Reset demo"
+        className="min-h-11 px-1.5 text-ink-2 hover:text-lime sm:px-3"
       >
-        Reset demo
+        Reset<span className="max-sm:hidden"> demo</span>
       </button>
       <dialog
         ref={dialog}
@@ -209,23 +211,23 @@ export function App() {
         Skip to content
       </a>
       <header className="relative z-10 border-b border-line bg-desk-2 [view-transition-name:top]">
-        <div className="flex min-h-[calc(3.75rem-1px)] flex-wrap items-center gap-x-3 px-4 sm:gap-x-6 sm:px-6">
+        <div className="flex min-h-[calc(3.75rem-1px)] flex-wrap items-center gap-x-2 px-4 min-[375px]:gap-x-3 sm:gap-x-6 sm:px-6">
           <a
             href="#/"
             aria-label="PhishGuard home"
             aria-current={home ? 'page' : undefined}
-            className="flex min-h-11 items-center gap-2.5 text-[1.55rem] font-bold tracking-[-0.06em]"
+            className="flex min-h-11 items-center gap-2 text-[1.3rem] font-bold tracking-[-0.06em] min-[360px]:gap-2.5 min-[360px]:text-[1.55rem]"
           >
             <Logo className="h-7 w-[1.875rem]" />
             phishguard
           </a>
-          <nav aria-label="Main" className="order-last -mx-1 flex w-full overflow-x-auto md:order-none md:w-auto">
+          <nav aria-label="Main" className="order-last -mx-1 flex w-full overflow-x-auto oneline:order-none oneline:w-auto">
             {NAV.map(([href, label]) => (
               <a
                 key={href}
                 href={href}
                 aria-current={here === href ? 'page' : undefined}
-                className={`relative grid min-h-11 place-items-center px-1.5 text-sm whitespace-nowrap -outline-offset-3! min-[375px]:px-2 min-[375px]:text-[0.95rem] sm:px-3 sm:text-base md:min-h-[calc(3.75rem-1px)] ${here === href ? 'font-semibold text-lime' : 'text-ink-2 hover:text-ink'}`}
+                className={`relative grid min-h-11 place-items-center px-1.5 text-sm whitespace-nowrap -outline-offset-3! min-[375px]:px-2 min-[375px]:text-[0.95rem] sm:px-3 sm:text-base oneline:min-h-[calc(3.75rem-1px)] ${here === href ? 'font-semibold text-lime' : 'text-ink-2 hover:text-ink'}`}
               >
                 {label}
                 {here === href && (
@@ -234,9 +236,11 @@ export function App() {
               </a>
             ))}
           </nav>
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-x-1 sm:gap-x-3 tags:gap-x-5">
+            <Tags />
             {home ? (
-              <GoLink look="secondary" href="#/recorded" className="gap-2.5! px-3!">
+              // On a phone the same button stands right below, so the tags get the room.
+              <GoLink look="secondary" href="#/recorded" className="gap-2.5! px-3! max-sm:hidden">
                 Watch a real run
               </GoLink>
             ) : (
